@@ -39,19 +39,33 @@ export function dayShort(dayOfWeek: number, lang: Lang = "en"): string {
   return weekdaysFor(lang).find((day) => day.value === dayOfWeek)?.short ?? "";
 }
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  EUR: "€",
+  USD: "$",
+  GBP: "£",
+  CHF: "CHF",
+  ALL: "L",
+  CAD: "C$",
+  AUD: "A$",
+};
+
+// Built by hand instead of Intl.NumberFormat("sq-AL", { style: "currency" }):
+// Node and browsers ship different CLDR currency patterns for sq-AL ("22 €" vs
+// "€22"), which broke hydration. Grouping and symbol placement must be identical
+// on the server and the client.
 export function formatMoney(cents: number, currency = "EUR", lang: Lang = "en"): string {
-  const whole = cents % 100 === 0;
-  try {
-    return new Intl.NumberFormat(lang === "sq" ? "sq-AL" : "en-IE", {
-      style: "currency",
-      currency,
-      currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: whole ? 0 : 2,
-      maximumFractionDigits: 2,
-    }).format(cents / 100);
-  } catch {
-    return `€${(cents / 100).toFixed(whole ? 0 : 2)}`;
-  }
+  const rounded = Math.round(cents);
+  const negative = rounded < 0;
+  const abs = Math.abs(rounded);
+  const whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, lang === "sq" ? " " : ",");
+  const fraction = abs % 100;
+  const decimals = fraction === 0 ? "" : `${lang === "sq" ? "," : "."}${String(fraction).padStart(2, "0")}`;
+  const amount = `${whole}${decimals}`;
+  const symbol = CURRENCY_SYMBOLS[currency.toUpperCase()];
+  if (!symbol) return `${negative ? "-" : ""}${amount} ${currency.toUpperCase()}`;
+  return lang === "sq"
+    ? `${negative ? "-" : ""}${amount}\u00A0${symbol}`
+    : `${negative ? "-" : ""}${symbol}${amount}`;
 }
 
 export function centsToInput(cents: number): string {
