@@ -148,6 +148,16 @@ test("Monday: notice period skips early slots, lunch break is blocked, last slot
   assert.equal(availability.slots[0].endTime, "10:45");
 });
 
+test("Late-evening 'now' only cuts same-day slots, never future days", () => {
+  // 22:30 in Belgrade: today is over, but next Monday must still open at 09:00.
+  const LATE = new Date("2027-03-01T21:30:00.000Z");
+  assert.equal(getPublicAvailability(belle, classic.id, MON, null, LATE).slots.length, 0);
+  const nextWeek = slotTimes(getPublicAvailability(belle, classic.id, NEXT_MON, null, LATE));
+  assert.equal(nextWeek[0], "09:00");
+  assert.equal(nextWeek.at(-1), "16:00");
+  assert.ok(!nextWeek.includes("13:00"), "lunch break still blocks 13:00 on a future day");
+});
+
 test("Sunday: only Blerina works, so the Arta-only service has no slots", () => {
   const availability = getPublicAvailability(belle, classic.id, SUN, null, NOW);
   assert.equal(availability.slots.length, 0);
@@ -382,8 +392,10 @@ test("A partial time-off window only blocks the overlapping slots", () => {
     "Test appointment",
   );
   const times = slotTimes(getPublicAvailability(belle, classic.id, THU, null, NOW));
-  assert.equal(times[0], "12:00", "every 45-minute slot starting before 12:00 overlaps the 10:00–12:00 absence");
+  assert.equal(times[0], "09:00", "a 09:00–09:45 slot finishes before the 10:00 absence and is still bookable");
+  assert.ok(!times.includes("09:30"), "09:30–10:15 overlaps the 10:00 start of the absence");
   assert.ok(!times.includes("10:00") && !times.includes("11:30"));
+  assert.ok(times.includes("12:00"), "12:00–12:45 starts right after the absence");
   expectError(
     () => book("studio-belle", { serviceId: classic.id, staffId: arta.id, date: THU, startTime: "10:00", ...customer() }),
     409,

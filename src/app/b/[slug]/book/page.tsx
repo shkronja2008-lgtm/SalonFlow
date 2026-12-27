@@ -11,15 +11,20 @@ import {
 import { BookingWizard } from "@/components/site/BookingWizard";
 import { IconCheck, IconClock, IconPhone } from "@/components/icons";
 import { formatDuration, phoneHref } from "@/lib/format";
+import { getI18n } from "@/lib/i18n-server";
 import { toInt } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const business = getBusinessBySlug((await params).slug);
+  const { t } = await getI18n();
   return {
-    title: "Book an Appointment",
-    description: `Book your appointment online at ${business?.name ?? "the studio"} — choose a service, specialist, date and time.`,
+    title: t("Rezervo termin", "Book an Appointment"),
+    description: t(
+      `Rezervoni takimin tuaj online në ${business?.name ?? "studion tonë"} — zgjidhni shërbimin, specialistin, datën dhe orarin.`,
+      `Book your appointment online at ${business?.name ?? "the studio"} — choose a service, specialist, date and time.`,
+    ),
   };
 }
 
@@ -32,6 +37,7 @@ export default async function BookPage({
 }) {
   const { slug } = await params;
   const query = await searchParams;
+  const { lang, t } = await getI18n();
   const business = getBusinessBySlug(slug);
   if (!business) notFound();
 
@@ -60,19 +66,21 @@ export default async function BookPage({
         <div className="site-container relative py-12 sm:py-16">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <p className="site-eyebrow">Online booking</p>
-              <h1 className="site-heading mt-4 text-[2.5rem] sm:text-[3.2rem]">Reserve your moment</h1>
+              <p className="site-eyebrow">{t("Rezervim online", "Online booking")}</p>
+              <h1 className="site-heading mt-4 text-[2.5rem] sm:text-[3.2rem]">{t("Rezervoni momentin tuaj", "Reserve your moment")}</h1>
               <p className="mt-4 text-[0.98rem] leading-relaxed site-muted">
-                Pick a service, choose your specialist, see real-time available times and confirm in about a minute.
-                No account and no prepayment needed.
+                {t(
+                  "Zgjidhni një shërbim, zgjidhni specialistin, shikoni oraret e lira në kohë reale dhe konfirmoni për rreth një minutë. Nuk nevojitet llogari dhe as parapagesë.",
+                  "Pick a service, choose your specialist, see real-time available times and confirm in about a minute. No account and no prepayment needed.",
+                )}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold site-muted">
               <span className="inline-flex items-center gap-1.5">
-                <IconCheck className="h-4 w-4" /> {services.length} services
+                <IconCheck className="h-4 w-4" /> {services.length} {services.length === 1 ? t("shërbim", "service") : t("shërbime", "services")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <IconClock className="h-4 w-4" /> {formatDuration(totalMinutes)} of treatments
+                <IconClock className="h-4 w-4" /> {formatDuration(totalMinutes, lang)} {t("trajtimesh", "of treatments")}
               </span>
               {business.phone ? (
                 <a href={phoneHref(business.phone)} className="site-link inline-flex items-center gap-1.5 !no-underline">
@@ -88,13 +96,16 @@ export default async function BookPage({
         <div className="site-container">
           {services.length === 0 ? (
             <div className="site-panel mx-auto max-w-xl px-6 py-14 text-center">
-              <h2 className="site-heading text-2xl">Online booking is briefly unavailable</h2>
+              <h2 className="site-heading text-2xl">{t("Rezervimi online është përkohësisht i padisponueshëm", "Online booking is briefly unavailable")}</h2>
               <p className="mt-2 text-sm site-muted">
-                There are no bookable services right now. Please call the studio and we will find a time for you.
+                {t(
+                  "Aktualisht nuk ka shërbime të rezervueshme. Ju lutemi telefononi studion dhe do të gjejmë një orar për ju.",
+                  "There are no bookable services right now. Please call the studio and we will find a time for you.",
+                )}
               </p>
               {business.phone ? (
                 <a href={phoneHref(business.phone)} className="site-btn site-btn-primary site-btn-sm mt-5">
-                  Call {business.phone}
+                  {t("Telefononi", "Call")} {business.phone}
                 </a>
               ) : null}
             </div>
@@ -142,17 +153,17 @@ export default async function BookPage({
             />
           )}
           <p className="mt-8 text-center text-xs site-muted">
-            Prefer to talk to a person?{" "}
+            {t("Preferoni të bisedoni me një person?", "Prefer to talk to a person?")}{" "}
             <a href={`${base}/about`} className="site-link">
-              Meet the team
+              {t("Njihuni me ekipin", "Meet the team")}
             </a>{" "}
-            or{" "}
+            {t("ose", "or")}{" "}
             <a href={phoneHref(business.phone)} className="site-link">
-              call the studio
+              {t("telefononi studion", "call the studio")}
             </a>
-            . You can cancel or request a reschedule later from{" "}
+            {t(". Rezervimin mund ta anuloni ose kërkoni riplanifikim më vonë nga", ". You can cancel or request a reschedule later from")}{" "}
             <a href={`${base}/manage`} className="site-link">
-              Manage a booking
+              {t("Menaxho rezervimin", "Manage a booking")}
             </a>
             .
           </p>

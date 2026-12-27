@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getBusinessBySlug, getServices, getStaff } from "@/lib/businesses";
 import { initials, phoneHref } from "@/lib/format";
+import { getI18n } from "@/lib/i18n-server";
 import {
   IconArrowRight,
   IconCalendar,
@@ -17,14 +18,19 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const business = getBusinessBySlug((await params).slug);
+  const { t } = await getI18n();
   return {
-    title: "About Us & Team",
-    description: `The story, philosophy and team behind ${business?.name ?? "our studio"}.`,
+    title: t("Rreth nesh dhe ekipi", "About Us & Team"),
+    description: t(
+      `Historia, filozofia dhe ekipi pas ${business?.name ?? "studios tonë"}.`,
+      `The story, philosophy and team behind ${business?.name ?? "our studio"}.`,
+    ),
   };
 }
 
 export default async function AboutPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const { t } = await getI18n();
   const business = getBusinessBySlug(slug);
   if (!business) notFound();
 
@@ -47,9 +53,9 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
         />
         <div className="site-container relative py-14 sm:py-20">
           <div className="max-w-3xl">
-            <p className="site-eyebrow">About us</p>
+            <p className="site-eyebrow">{t("Rreth nesh", "About us")}</p>
             <h1 className="site-heading mt-4 text-[2.5rem] sm:text-[3.3rem]">
-              {business.aboutTitle || `The story behind ${business.name}`}
+              {business.aboutTitle || `${t("Historia pas", "The story behind")} ${business.name}`}
             </h1>
             <p className="mt-4 max-w-2xl text-[1.02rem] leading-relaxed site-muted">{business.tagline}</p>
           </div>
@@ -68,14 +74,14 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={business.aboutImage || "/images/about-studio-belle.webp"}
-                alt={`Inside ${business.name}`}
+                alt={`${t("Brenda", "Inside")} ${business.name}`}
                 className="aspect-[4/5] w-full rounded-[1.1rem] object-cover"
               />
             </div>
           </div>
 
           <div>
-            <p className="site-eyebrow">Our story</p>
+            <p className="site-eyebrow">{t("Historia jonë", "Our story")}</p>
             <div className="mt-5 space-y-5 text-[0.98rem] leading-relaxed site-muted">
               {paragraphs.length > 0 ? (
                 paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
@@ -87,25 +93,25 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
             <div className="mt-9 grid grid-cols-3 gap-4 border-t border-[var(--_line)] pt-7">
               <div>
                 <p className="font-serif text-3xl font-semibold">{team.length}</p>
-                <p className="mt-1 text-[0.7rem] font-bold tracking-[0.12em] uppercase site-muted">Specialists</p>
+                <p className="mt-1 text-[0.7rem] font-bold tracking-[0.12em] uppercase site-muted">{t("Specialistë", "Specialists")}</p>
               </div>
               <div>
                 <p className="font-serif text-3xl font-semibold">{services.length}</p>
-                <p className="mt-1 text-[0.7rem] font-bold tracking-[0.12em] uppercase site-muted">Services</p>
+                <p className="mt-1 text-[0.7rem] font-bold tracking-[0.12em] uppercase site-muted">{t("Shërbime", "Services")}</p>
               </div>
               <div>
                 <p className="font-serif text-3xl font-semibold">{business.city}</p>
-                <p className="mt-1 text-[0.7rem] font-bold tracking-[0.12em] uppercase site-muted">Home</p>
+                <p className="mt-1 text-[0.7rem] font-bold tracking-[0.12em] uppercase site-muted">{t("Qyteti", "Home")}</p>
               </div>
             </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={`${base}/book`} className="site-btn site-btn-primary">
                 <IconCalendar className="h-4 w-4" />
-                Book an appointment
+                {t("Rezervo termin", "Book an appointment")}
               </Link>
               <Link href={`${base}/services`} className="site-btn site-btn-outline">
-                See services
+                {t("Shiko shërbimet", "See services")}
               </Link>
             </div>
           </div>
@@ -116,8 +122,8 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
         <section className="py-16 sm:py-24" style={{ backgroundColor: "var(--brand-surface)" }}>
           <div className="site-container">
             <div className="mx-auto max-w-2xl text-center">
-              <p className="site-eyebrow justify-center">What guides us</p>
-              <h2 className="site-heading mt-4 text-[2.1rem] sm:text-[2.7rem]">Care in every detail</h2>
+              <p className="site-eyebrow justify-center">{t("Çfarë na udhëheq", "What guides us")}</p>
+              <h2 className="site-heading mt-4 text-[2.1rem] sm:text-[2.7rem]">{t("Kujdes në çdo detaj", "Care in every detail")}</h2>
             </div>
             <div className="mt-11 grid gap-6 md:grid-cols-2">
               {business.philosophy ? (
@@ -128,7 +134,7 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
                   >
                     <IconHeart className="h-5 w-5" />
                   </span>
-                  <h3 className="site-heading mt-5 text-[1.75rem]">Our philosophy</h3>
+                  <h3 className="site-heading mt-5 text-[1.75rem]">{t("Filozofia jonë", "Our philosophy")}</h3>
                   <p className="mt-3 text-[0.96rem] leading-relaxed whitespace-pre-line site-muted">
                     {business.philosophy}
                   </p>
@@ -142,7 +148,7 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
                   >
                     <IconSparkles className="h-5 w-5" />
                   </span>
-                  <h3 className="site-heading mt-5 text-[1.75rem]">Experience & specialisation</h3>
+                  <h3 className="site-heading mt-5 text-[1.75rem]">{t("Përvojë dhe specializim", "Experience & specialisation")}</h3>
                   <p className="mt-3 text-[0.96rem] leading-relaxed whitespace-pre-line site-muted">
                     {business.experienceText}
                   </p>
@@ -157,21 +163,25 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
         <div className="site-container">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-xl">
-              <p className="site-eyebrow">Meet the team</p>
-              <h2 className="site-heading mt-4 text-[2.1rem] sm:text-[2.7rem]">The people behind your glow</h2>
+              <p className="site-eyebrow">{t("Njihuni me ekipin", "Meet the team")}</p>
+              <h2 className="site-heading mt-4 text-[2.1rem] sm:text-[2.7rem]">{t("Njerëzit pas shkëlqimit tuaj", "The people behind your glow")}</h2>
               <p className="mt-3 text-sm leading-relaxed site-muted">
-                Every specialist has their own schedule and set of services, so you can pick the person whose craft
-                you love — or let us match you with the first available expert.
+                {t(
+                  "Çdo specialist ka orarin dhe shërbimet e veta, kështu që mund të zgjidhni personin që e adhuroni — ose lërini ne t’ju çojmë te eksperti i parë i lirë.",
+                  "Every specialist has their own schedule and set of services, so you can pick the person whose craft you love — or let us match you with the first available expert.",
+                )}
               </p>
             </div>
             <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--_line-strong)] px-3.5 py-1.5 text-xs font-bold site-muted">
-              <IconUsers className="h-3.5 w-3.5" /> {team.length} {team.length === 1 ? "specialist" : "specialists"}
+              <IconUsers className="h-3.5 w-3.5" /> {team.length} {team.length === 1 ? t("specialist", "specialist") : t("specialistë", "specialists")}
             </span>
           </div>
 
           {team.length === 0 ? (
             <div className="site-panel mt-10 px-6 py-14 text-center">
-              <p className="text-sm site-muted">Team profiles are being updated. Please contact us for details.</p>
+              <p className="text-sm site-muted">
+                {t("Profilet e ekipit po përditësohen. Ju lutemi na kontaktoni për detaje.", "Team profiles are being updated. Please contact us for details.")}
+              </p>
             </div>
           ) : (
             <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -216,7 +226,7 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
                           href={`${base}/book?staff=${member.id}`}
                           className="site-btn site-btn-outline site-btn-sm w-full"
                         >
-                          Book with {member.name.split(/\s+/)[0]}
+                          {t("Rezervo me", "Book with")} {member.name.split(/\s+/)[0]}
                           <IconArrowRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>
@@ -236,25 +246,27 @@ export default async function AboutPage({ params }: { params: Promise<{ slug: st
             style={{ backgroundColor: "var(--_tint-strong)" }}
           >
             <div>
-              <p className="site-eyebrow">Visit us</p>
+              <p className="site-eyebrow">{t("Na vizitoni", "Visit us")}</p>
               <h2 className="site-heading mt-3 text-[1.8rem] sm:text-[2.1rem]">
                 {business.address}, {business.city}
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed site-muted">
-                Questions before booking? Call, email or send us a message — we are happy to help you choose the
-                right service and specialist.
+                {t(
+                  "Pyetje para rezervimit? Telefononi, dërgoni email ose na shkruani një mesazh — me kënaqësi do t’ju ndihmojmë të zgjidhni shërbimin dhe specialistin e duhur.",
+                  "Questions before booking? Call, email or send us a message — we are happy to help you choose the right service and specialist.",
+                )}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
               {business.phone ? (
                 <a href={phoneHref(business.phone)} className="site-btn site-btn-primary">
                   <IconPhone className="h-4 w-4" />
-                  Call us
+                  {t("Na telefononi", "Call us")}
                 </a>
               ) : null}
               <Link href={`${base}/book`} className="site-btn site-btn-outline">
                 <IconCheckCircle className="h-4 w-4" />
-                Book online
+                {t("Rezervo online", "Book online")}
               </Link>
             </div>
           </div>

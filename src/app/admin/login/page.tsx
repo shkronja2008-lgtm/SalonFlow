@@ -4,20 +4,18 @@ import type { Metadata } from "next";
 import { getAdminSession, safeAdminRedirect } from "@/lib/auth";
 import { LoginForm } from "@/components/admin/LoginForm";
 import { IconCalendar, IconGrid, IconScissors, IconSettings } from "@/components/icons";
+import { LangSwitcher } from "@/components/LangSwitcher";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Admin sign in",
-  robots: { index: false, follow: false },
-};
-
-const highlights = [
-  { icon: IconCalendar, text: "Confirm, reschedule and complete appointments in a day, week or month view." },
-  { icon: IconScissors, text: "Manage services, prices, team schedules, breaks and days off." },
-  { icon: IconGrid, text: "Update your gallery, reviews, opening hours and booking rules." },
-  { icon: IconSettings, text: "Restyle colours, logo and copy — no code, no rebuild." },
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("Hyrje për admin", "Admin sign in"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function AdminLoginPage({
   searchParams,
@@ -28,6 +26,38 @@ export default async function AdminLoginPage({
   if (session) redirect("/admin");
   const { redirect: redirectParam } = await searchParams;
   const redirectTo = safeAdminRedirect(redirectParam);
+  const { t } = await getI18n();
+
+  const highlights = [
+    {
+      icon: IconCalendar,
+      text: t(
+        "Konfirmoni, riplanifikoni dhe përfundoni takime në pamjen ditore, javore ose mujore.",
+        "Confirm, reschedule and complete appointments in a day, week or month view.",
+      ),
+    },
+    {
+      icon: IconScissors,
+      text: t(
+        "Menaxhoni shërbimet, çmimet, oraret e ekipit, pushimet dhe ditët e lira.",
+        "Manage services, prices, team schedules, breaks and days off.",
+      ),
+    },
+    {
+      icon: IconGrid,
+      text: t(
+        "Përditësoni galerinë, vlerësimet, orarin e punës dhe rregullat e rezervimit.",
+        "Update your gallery, reviews, opening hours and booking rules.",
+      ),
+    },
+    {
+      icon: IconSettings,
+      text: t(
+        "Ndryshoni ngjyrat, logon dhe tekstet — pa kod, pa rindërtim.",
+        "Restyle colours, logo and copy — no code, no rebuild.",
+      ),
+    },
+  ];
 
   // A <section> root rather than <div>: extensions that prepend <div> widgets to <body>
   // would otherwise be mistaken for this element by React's tag-based hydration.
@@ -45,7 +75,7 @@ export default async function AdminLoginPage({
           style={{ background: "radial-gradient(circle, #c39a6b 0%, transparent 70%)" }}
         />
 
-        <Link href="/" className="relative flex items-center gap-2.5" aria-label="SalonFlow home">
+        <Link href="/" className="relative flex items-center gap-2.5" aria-label={t("Ballina e SalonFlow", "SalonFlow home")}>
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream text-espresso">
             <IconScissors className="h-5 w-5" />
           </span>
@@ -55,12 +85,15 @@ export default async function AdminLoginPage({
         </Link>
 
         <div className="relative max-w-md">
-          <p className="text-[0.68rem] font-bold tracking-[0.2em] text-caramel uppercase">Business dashboard</p>
+          <p className="text-[0.68rem] font-bold tracking-[0.2em] text-caramel uppercase">{t("Paneli i biznesit", "Business dashboard")}</p>
           <h1 className="mt-4 font-serif text-[2.9rem] leading-[1.05] font-semibold tracking-tight">
-            Your studio, running smoothly — every day.
+            {t("Studioja juaj, duke funksionuar pa probleme — çdo ditë.", "Your studio, running smoothly — every day.")}
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-cream/70">
-            One private workspace per business. Sign in to manage bookings, your team, services and your public website.
+            {t(
+              "Një hapësirë private për çdo biznes. Hyni për të menaxhuar rezervimet, ekipin, shërbimet dhe faqen tuaj publike.",
+              "One private workspace per business. Sign in to manage bookings, your team, services and your public website.",
+            )}
           </p>
           <ul className="mt-8 space-y-4">
             {highlights.map((item) => (
@@ -74,12 +107,17 @@ export default async function AdminLoginPage({
           </ul>
         </div>
 
-        <p className="relative text-xs text-cream/50">© {new Date().getFullYear()} SalonFlow · Salon booking & business platform</p>
+        <p className="relative text-xs text-cream/50">
+          © {new Date().getFullYear()} SalonFlow · {t("Platformë rezervimesh për sallone", "Salon booking & business platform")}
+        </p>
       </aside>
 
-      <main className="flex items-center justify-center px-5 py-10 sm:px-10">
+      <main className="relative flex items-center justify-center px-5 py-10 sm:px-10">
+        <div className="absolute top-5 right-5">
+          <LangSwitcher className="text-ink-soft" />
+        </div>
         <div className="w-full max-w-md">
-          <Link href="/" className="inline-flex items-center gap-2.5 lg:hidden" aria-label="SalonFlow home">
+          <Link href="/" className="inline-flex items-center gap-2.5 lg:hidden" aria-label={t("Ballina e SalonFlow", "SalonFlow home")}>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-espresso text-cream">
               <IconScissors className="h-[18px] w-[18px]" />
             </span>
@@ -89,11 +127,14 @@ export default async function AdminLoginPage({
           </Link>
 
           <p className="mt-8 text-[0.68rem] font-bold tracking-[0.18em] text-caramel-deep uppercase lg:mt-0">
-            Owner sign in
+            {t("Hyrje për pronarin", "Owner sign in")}
           </p>
-          <h2 className="mt-2 font-serif text-[2.3rem] leading-tight font-semibold text-ink">Welcome back</h2>
+          <h2 className="mt-2 font-serif text-[2.3rem] leading-tight font-semibold text-ink">{t("Mirë se vini përsëri", "Welcome back")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-taupe">
-            Sign in with the account for your business. Each account only sees its own bookings, team and settings.
+            {t(
+              "Hyni me llogarinë e biznesit tuaj. Çdo llogari sheh vetëm rezervimet, ekipin dhe cilësimet e veta.",
+              "Sign in with the account for your business. Each account only sees its own bookings, team and settings.",
+            )}
           </p>
 
           <LoginForm redirectTo={redirectTo} />

@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth";
 import { getTestimonials } from "@/lib/businesses";
 import { TestimonialsClient } from "@/components/admin/TestimonialsClient";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Reviews · Admin",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Vlerësimet · Admin", "Reviews · Admin"), robots: { index: false, follow: false } };
+}
 
 export default async function AdminTestimonialsPage() {
   const session = await getAdminSession();

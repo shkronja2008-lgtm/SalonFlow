@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { adminApi } from "@/components/admin/api";
 import { Alert, Spinner } from "@/components/admin/ui";
+import { useT } from "@/components/LangProvider";
 import { IconArrowRight, IconEye, IconEyeOff, IconScissors } from "@/components/icons";
 
 interface LoginResponse {
@@ -12,6 +13,7 @@ interface LoginResponse {
 }
 
 export function LoginForm({ redirectTo }: { redirectTo: string }) {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -23,8 +25,9 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
     event.preventDefault();
     setMessage(null);
     const nextErrors: Record<string, string> = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) nextErrors.email = "Enter a valid email address.";
-    if (!password) nextErrors.password = "Enter your password.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()))
+      nextErrors.email = t("Shkruani një adresë email të vlefshme.", "Enter a valid email address.");
+    if (!password) nextErrors.password = t("Shkruani fjalëkalimin tuaj.", "Enter your password.");
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -53,7 +56,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
 
       <div>
         <label htmlFor="loginEmail" className="admin-label">
-          Email address
+          {t("Adresa email", "Email address")}
         </label>
         <input
           id="loginEmail"
@@ -72,7 +75,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
 
       <div className="mt-4">
         <label htmlFor="loginPassword" className="admin-label">
-          Password
+          {t("Fjalëkalimi", "Password")}
         </label>
         <div className="relative">
           <input
@@ -81,7 +84,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className="admin-input pr-11"
-            placeholder="Your password"
+            placeholder={t("Fjalëkalimi juaj", "Your password")}
             autoComplete="current-password"
             maxLength={200}
             aria-invalid={Boolean(errors.password)}
@@ -90,7 +93,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
             type="button"
             onClick={() => setShowPassword((value) => !value)}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-taupe transition-colors hover:text-espresso"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={showPassword ? t("Fshih fjalëkalimin", "Hide password") : t("Shfaq fjalëkalimin", "Show password")}
           >
             {showPassword ? <IconEyeOff className="h-4.5 w-4.5" /> : <IconEye className="h-4.5 w-4.5" />}
           </button>
@@ -101,11 +104,11 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
       <button type="submit" disabled={loading} className="admin-btn admin-btn-primary mt-6 w-full !py-3 !text-sm">
         {loading ? (
           <>
-            <Spinner /> Signing in…
+            <Spinner /> {t("Duke hyrë…", "Signing in…")}
           </>
         ) : (
           <>
-            Sign in to dashboard <IconArrowRight className="h-4 w-4" />
+            {t("Hyni në panel", "Sign in to dashboard")} <IconArrowRight className="h-4 w-4" />
           </>
         )}
       </button>
@@ -114,15 +117,22 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
         <span className="flex items-start gap-2">
           <IconScissors className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caramel-deep" />
           <span>
-            This area is for business owners. Demo account emails and passwords are listed in the project{" "}
-            <span className="font-semibold text-ink-soft">README.md</span> — they are never embedded in this page.
+            {t(
+              "Kjo hapësirë është për pronarët e bizneseve. Email-et dhe fjalëkalimet e llogarive demo gjenden në skedarin",
+              "This area is for business owners. Demo account emails and passwords are listed in the project",
+            )}{" "}
+            <span className="font-semibold text-ink-soft">README.md</span>
+            {t(
+              " të projektit — ato nuk vendosen kurrë në këtë faqe.",
+              " — they are never embedded in this page.",
+            )}
           </span>
         </span>
       </div>
 
       <p className="mt-6 text-center text-xs text-taupe">
         <Link href="/" className="font-semibold text-espresso underline-offset-2 hover:underline">
-          ← Back to SalonFlow
+          {t("← Kthehu te SalonFlow", "← Back to SalonFlow")}
         </Link>
       </p>
     </form>

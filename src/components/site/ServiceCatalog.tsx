@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { formatDuration, formatMoney } from "@/lib/format";
 import type { Category, Service } from "@/lib/types";
 import { IconClock, IconSearch, IconSparkles, IconUsers } from "@/components/icons";
+import { useLang, useT } from "@/components/LangProvider";
 
 interface ServiceCatalogProps {
   slug: string;
@@ -15,6 +16,8 @@ interface ServiceCatalogProps {
 }
 
 export function ServiceCatalog({ slug, currency, categories, services, staffOptions }: ServiceCatalogProps) {
+  const t = useT();
+  const lang = useLang();
   const [activeCategory, setActiveCategory] = useState<number | "all">("all");
   const [query, setQuery] = useState("");
 
@@ -51,7 +54,7 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
   return (
     <div>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Service categories">
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t("Kategoritë e shërbimeve", "Service categories")}>
           <button
             type="button"
             role="tab"
@@ -64,7 +67,7 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
                 : { borderColor: "var(--_line-strong)", color: "var(--brand-primary)" }
             }
           >
-            All services
+            {t("Të gjitha shërbimet", "All services")}
             <span className="rounded-full px-1.5 py-0.5 text-[0.65rem] font-bold opacity-80">{services.length}</span>
           </button>
           {visibleCategories.map((category) => {
@@ -93,13 +96,13 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
         </div>
 
         <label className="relative block w-full lg:w-72">
-          <span className="sr-only">Search services</span>
+          <span className="sr-only">{t("Kërko shërbime", "Search services")}</span>
           <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 opacity-50" />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search treatments…"
+            placeholder={t("Kërko trajtime…", "Search treatments…")}
             className="site-input !rounded-full !py-2.5 !pl-10"
           />
         </label>
@@ -113,9 +116,12 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
           >
             <IconSparkles className="h-5 w-5" />
           </span>
-          <h3 className="site-heading mt-4 text-2xl">No services match your search</h3>
+          <h3 className="site-heading mt-4 text-2xl">{t("Asnjë shërbim nuk përputhet me kërkimin", "No services match your search")}</h3>
           <p className="mt-2 max-w-sm text-sm site-muted">
-            Try a different keyword or clear the filters to see the full menu.
+            {t(
+              "Provoni një fjalë tjetër kyçe ose pastroni filtrat për të parë menunë e plotë.",
+              "Try a different keyword or clear the filters to see the full menu.",
+            )}
           </p>
           <button
             type="button"
@@ -125,7 +131,7 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
             }}
             className="site-btn site-btn-outline site-btn-sm mt-5"
           >
-            Clear filters
+            {t("Pastro filtrat", "Clear filters")}
           </button>
         </div>
       ) : (
@@ -138,7 +144,7 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
                 </h2>
                 <span className="site-divider flex-1" />
                 <span className="shrink-0 text-xs font-bold tracking-[0.12em] uppercase site-muted">
-                  {items.length} {items.length === 1 ? "service" : "services"}
+                  {items.length} {items.length === 1 ? t("shërbim", "service") : t("shërbime", "services")}
                 </span>
               </div>
 
@@ -150,7 +156,7 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
                       <Link
                         href={`/b/${slug}/book?service=${service.id}`}
                         className="relative block aspect-[16/10] overflow-hidden"
-                        aria-label={`Book ${service.name}`}
+                        aria-label={`${t("Rezervo", "Book")} ${service.name}`}
                       >
                         {service.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -177,7 +183,7 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
                           <p className="mt-4 flex items-start gap-2 text-xs font-semibold site-muted">
                             <IconUsers className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-70" />
                             <span>
-                              Available with {eligible.map((member) => member.name).join(", ")}
+                              {t("Ofrohet nga", "Available with")} {eligible.map((member) => member.name).join(", ")}
                             </span>
                           </p>
                         ) : null}
@@ -185,19 +191,19 @@ export function ServiceCatalog({ slug, currency, categories, services, staffOpti
                         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
                           <div>
                             <p className="font-serif text-[1.6rem] leading-none font-semibold">
-                              {formatMoney(service.priceCents, currency)}
+                              {formatMoney(service.priceCents, currency, lang)}
                             </p>
                             <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold site-muted">
                               <IconClock className="h-3.5 w-3.5" />
-                              {formatDuration(service.durationMinutes)}
+                              {formatDuration(service.durationMinutes, lang)}
                             </p>
                           </div>
                           <Link
                             href={`/b/${slug}/book?service=${service.id}`}
                             className="site-btn site-btn-primary site-btn-sm"
-                            aria-label={`Book ${service.name}`}
+                            aria-label={`${t("Rezervo", "Book")} ${service.name}`}
                           >
-                            Book now
+                            {t("Rezervo tani", "Book now")}
                           </Link>
                         </div>
                       </div>

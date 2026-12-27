@@ -218,7 +218,7 @@ function computeSlots(
   const step = Math.max(5, business.slotIntervalMinutes);
   const openBoundary = timeToMinutes(hours.openTime);
   const closeBoundary = timeToMinutes(hours.closeTime);
-  const noticeCutoff = gate.diffDays * 1440 + gate.nowMinutes + business.minNoticeHours * 60;
+  const noticeCutoff = gate.nowMinutes + business.minNoticeHours * 60;
   const slotMap = new Map<number, Set<number>>();
 
   for (const member of eligible) {

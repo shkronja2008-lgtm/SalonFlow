@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     const ip = clientIp(request);
     const ipLimit = checkRateLimit(`login-ip:${ip}`, 12, 600);
     if (!ipLimit.allowed) {
-      const response = jsonError(429, "RATE_LIMITED", "Too many sign-in attempts. Please wait a few minutes.");
+      const response = await jsonError(429, "RATE_LIMITED", "Too many sign-in attempts. Please wait a few minutes.");
       response.headers.set("Retry-After", String(ipLimit.retryAfterSeconds));
       return response;
     }
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
     const accountLimit = checkRateLimit(`login-email:${email}`, 8, 600);
     if (!accountLimit.allowed) {
-      const response = jsonError(
+      const response = await jsonError(
         429,
         "RATE_LIMITED",
         "Too many sign-in attempts for this account. Please wait a few minutes.",

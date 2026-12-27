@@ -14,13 +14,14 @@ import {
   Spinner,
 } from "@/components/admin/ui";
 import { IconCheck, IconImage, IconPencil, IconPlus, IconTrash } from "@/components/icons";
-import { GALLERY_CATEGORIES, GALLERY_CATEGORY_LABELS, type GalleryItem } from "@/lib/types";
-
-function categoryLabel(category: string): string {
-  return GALLERY_CATEGORY_LABELS[category] ?? category;
-}
+import { GALLERY_CATEGORIES, type GalleryItem } from "@/lib/types";
+import { useLang, useT } from "@/components/LangProvider";
+import { galleryCategoryLabel } from "@/lib/i18n-messages";
 
 export function GalleryClient({ items }: { items: GalleryItem[] }) {
+  const t = useT();
+  const lang = useLang();
+  const categoryLabel = (category: string) => galleryCategoryLabel(category, lang);
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -65,18 +66,21 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
       return;
     }
     setConfirmItem(null);
-    afterChange(`Removed “${item.title}” from the gallery.`);
+    afterChange(t(`“${item.title}” u hoq nga galeria.`, `Removed “${item.title}” from the gallery.`));
   };
 
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow="Gallery"
-        title="Our work"
-        description="Showcase your nail, hair and beauty transformations. Uploaded photos appear on your website gallery right away."
+        eyebrow={t("Galeria", "Gallery")}
+        title={t("Punimet tona", "Our work")}
+        description={t(
+          "Shfaqni transformimet tuaja të thonjve, flokëve dhe bukurisë. Fotot e ngarkuara shfaqen menjëherë në galerinë e faqes tuaj.",
+          "Showcase your nail, hair and beauty transformations. Uploaded photos appear on your website gallery right away.",
+        )}
         actions={
           <button type="button" className="admin-btn admin-btn-primary" onClick={() => setModal({ item: null })}>
-            <IconPlus className="h-4 w-4" /> Add photo
+            <IconPlus className="h-4 w-4" /> {t("Shto foto", "Add photo")}
           </button>
         }
       />
@@ -100,7 +104,7 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
                   : "border-line-strong bg-cream text-ink-soft hover:border-espresso"
               }`}
             >
-              {category === "All" ? "All photos" : categoryLabel(category)}
+              {category === "All" ? t("Të gjitha fotot", "All photos") : categoryLabel(category)}
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[0.62rem] font-bold ${
                   active ? "bg-cream/20 text-cream" : "bg-sand text-taupe"
@@ -117,11 +121,14 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
         <div className="admin-card">
           <EmptyState
             icon={<IconImage className="h-5 w-5" />}
-            title="Your gallery is empty"
-            description="Upload your first photo to start showing your work on the website."
+            title={t("Galeria juaj është bosh", "Your gallery is empty")}
+            description={t(
+              "Ngarkoni foton tuaj të parë për të filluar shfaqjen e punimeve tuaja në faqe.",
+              "Upload your first photo to start showing your work on the website.",
+            )}
             action={
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => setModal({ item: null })}>
-                <IconPlus className="h-4 w-4" /> Add photo
+                <IconPlus className="h-4 w-4" /> {t("Shto foto", "Add photo")}
               </button>
             }
           />
@@ -130,11 +137,11 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
         <div className="admin-card">
           <EmptyState
             icon={<IconImage className="h-5 w-5" />}
-            title="No photos in this category"
-            description="Choose another category or add a new photo here."
+            title={t("Nuk ka foto në këtë kategori", "No photos in this category")}
+            description={t("Zgjidhni një kategori tjetër ose shtoni një foto të re këtu.", "Choose another category or add a new photo here.")}
             action={
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setFilter("All")}>
-                Show all photos
+                {t("Shfaq të gjitha fotot", "Show all photos")}
               </button>
             }
           />
@@ -159,7 +166,7 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
                   type="button"
                   onClick={() => setModal({ item })}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream/95 text-ink shadow-sm transition-colors hover:bg-cream"
-                  aria-label={`Edit ${item.title}`}
+                  aria-label={`${t("Ndrysho", "Edit")} ${item.title}`}
                 >
                   <IconPencil className="h-3.5 w-3.5" />
                 </button>
@@ -170,7 +177,7 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
                     setConfirmItem(item);
                   }}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream/95 text-danger shadow-sm transition-colors hover:bg-danger hover:text-white"
-                  aria-label={`Delete ${item.title}`}
+                  aria-label={`${t("Fshij", "Delete")} ${item.title}`}
                 >
                   <IconTrash className="h-3.5 w-3.5" />
                 </button>
@@ -181,8 +188,10 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
       )}
 
       <p className="text-xs leading-relaxed text-taupe">
-        Tip: portrait photos (4:5) look best in the gallery grid. Suggested categories: Nails, Haircuts, Hair Coloring,
-        Styling, Treatments — or type your own.
+        {t(
+          "Këshillë: fotot vertikale (4:5) duken më së miri në rrjetin e galerisë. Kategoritë e sugjeruara: Thonj, Prerje flokësh, Ngjyrosje flokësh, Stilim, Trajtime — ose shkruani tuajën.",
+          "Tip: portrait photos (4:5) look best in the gallery grid. Suggested categories: Nails, Haircuts, Hair Coloring, Styling, Treatments — or type your own.",
+        )}
       </p>
 
       {modal ? (
@@ -200,9 +209,12 @@ export function GalleryClient({ items }: { items: GalleryItem[] }) {
 
       {confirmItem ? (
         <ConfirmDialog
-          title={`Delete “${confirmItem.title}”?`}
-          message="The photo is removed from your public gallery immediately. This cannot be undone."
-          confirmLabel="Delete photo"
+          title={t(`Të fshihet “${confirmItem.title}”?`, `Delete “${confirmItem.title}”?`)}
+          message={t(
+            "Fotoja hiqet menjëherë nga galeria juaj publike. Ky veprim nuk mund të kthehet pas.",
+            "The photo is removed from your public gallery immediately. This cannot be undone.",
+          )}
+          confirmLabel={t("Fshij foton", "Delete photo")}
           loading={confirmBusy}
           error={confirmError}
           onCancel={() => {
@@ -227,6 +239,7 @@ function GalleryFormModal({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const t = useT();
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? "");
   const [title, setTitle] = useState(item?.title ?? "");
   const [category, setCategory] = useState(item?.category ?? "");
@@ -238,9 +251,9 @@ function GalleryFormModal({
     event.preventDefault();
     setMessage(null);
     const nextErrors: Record<string, string> = {};
-    if (!imageUrl) nextErrors.imageUrl = "Please upload a photo.";
-    if (title.trim().length < 2) nextErrors.title = "Give this photo a short title.";
-    if (category.trim().length < 2) nextErrors.category = "Choose or enter a category.";
+    if (!imageUrl) nextErrors.imageUrl = t("Ju lutemi ngarkoni një foto.", "Please upload a photo.");
+    if (title.trim().length < 2) nextErrors.title = t("Jepini kësaj fotoje një titull të shkurtër.", "Give this photo a short title.");
+    if (category.trim().length < 2) nextErrors.category = t("Zgjidhni ose shkruani një kategori.", "Choose or enter a category.");
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -255,23 +268,27 @@ function GalleryFormModal({
       setErrors(result.error.fieldErrors ?? {});
       return;
     }
-    onSaved(item ? `Updated “${payload.title}”.` : `Added “${payload.title}” to your gallery.`);
+    onSaved(
+      item
+        ? t(`“${payload.title}” u përditësua.`, `Updated “${payload.title}”.`)
+        : t(`“${payload.title}” u shtua në galerinë tuaj.`, `Added “${payload.title}” to your gallery.`),
+    );
   };
 
   return (
     <Modal
-      title={item ? "Edit photo" : "Add a gallery photo"}
-      subtitle="Shown on your website gallery and homepage preview."
+      title={item ? t("Ndrysho foton", "Edit photo") : t("Shto një foto në galeri", "Add a gallery photo")}
+      subtitle={t("Shfaqet në galerinë e faqes tuaj dhe në parapamjen e ballinës.", "Shown on your website gallery and homepage preview.")}
       onClose={() => {
         if (!saving) onClose();
       }}
       footer={
         <>
           <button type="button" className="admin-btn admin-btn-secondary" onClick={onClose} disabled={saving}>
-            Cancel
+            {t("Anulo", "Cancel")}
           </button>
           <button type="submit" form="gallery-form" className="admin-btn admin-btn-primary" disabled={saving}>
-            {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {item ? "Save changes" : "Add photo"}
+            {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {item ? t("Ruaj ndryshimet", "Save changes") : t("Shto foton", "Add photo")}
           </button>
         </>
       }
@@ -279,29 +296,37 @@ function GalleryFormModal({
       <form id="gallery-form" onSubmit={submit} noValidate className="space-y-4">
         {message ? <Alert tone="error">{message}</Alert> : null}
         {item?.isDemo ? (
-          <Alert tone="info">This is demo data created by the seed script. Saving your changes keeps it marked as demo.</Alert>
+          <Alert tone="info">
+            {t(
+              "Këto janë të dhëna demo të krijuara nga skripti i mbjelljes. Ruajtja e ndryshimeve tuaja e mban të shënuar si demo.",
+              "This is demo data created by the seed script. Saving your changes keeps it marked as demo.",
+            )}
+          </Alert>
         ) : null}
 
         <ImageUploadField
-          label="Photo"
+          label={t("Fotoja", "Photo")}
           required
           value={imageUrl}
           onChange={setImageUrl}
           error={errors.imageUrl}
           previewClassName="h-52 w-full"
-          hint="JPG, PNG or WebP up to 4 MB. Portrait (4:5) photos look best."
+          hint={t(
+            "JPG, PNG ose WebP deri në 4 MB. Fotot vertikale (4:5) duken më së miri.",
+            "JPG, PNG or WebP up to 4 MB. Portrait (4:5) photos look best.",
+          )}
         />
 
         <div>
           <label htmlFor="gallery-title" className="admin-label">
-            Title <span className="text-danger">*</span>
+            {t("Titulli", "Title")} <span className="text-danger">*</span>
           </label>
           <input
             id="gallery-title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             className="admin-input"
-            placeholder="e.g. Soft chrome French tips"
+            placeholder={t("p.sh. French tips me krom të butë", "e.g. Soft chrome French tips")}
             maxLength={100}
             aria-invalid={Boolean(errors.title)}
           />
@@ -310,7 +335,7 @@ function GalleryFormModal({
 
         <div>
           <label htmlFor="gallery-category" className="admin-label">
-            Category <span className="text-danger">*</span>
+            {t("Kategoria", "Category")} <span className="text-danger">*</span>
           </label>
           <input
             id="gallery-category"
@@ -318,7 +343,7 @@ function GalleryFormModal({
             value={category}
             onChange={(event) => setCategory(event.target.value)}
             className="admin-input"
-            placeholder="e.g. Nails"
+            placeholder={t("p.sh. Thonj", "e.g. Nails")}
             maxLength={40}
             aria-invalid={Boolean(errors.category)}
           />
@@ -328,7 +353,12 @@ function GalleryFormModal({
             ))}
           </datalist>
           {errors.category ? <p className="admin-field-error">{errors.category}</p> : null}
-          <p className="admin-hint">Pick a suggested category or type your own — gallery filters are built from these.</p>
+          <p className="admin-hint">
+            {t(
+              "Zgjidhni një kategori të sugjeruar ose shkruani tuajën — filtrat e galerisë ndërtohen prej tyre.",
+              "Pick a suggested category or type your own — gallery filters are built from these.",
+            )}
+          </p>
         </div>
       </form>
     </Modal>

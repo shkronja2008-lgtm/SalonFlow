@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { IconCalendar, IconMenu, IconPhone, IconX } from "@/components/icons";
+import { useT } from "@/components/LangProvider";
+import { LangSwitcher } from "@/components/LangSwitcher";
 
 export interface SiteHeaderProps {
   slug: string;
@@ -15,18 +17,18 @@ export interface SiteHeaderProps {
   city: string;
 }
 
-const links = [
-  { href: "", label: "Home" },
-  { href: "/services", label: "Services" },
-  { href: "/gallery", label: "Gallery" },
-  { href: "/about", label: "About" },
-  { href: "/manage", label: "Manage booking" },
-];
-
 export function SiteHeader({ slug, name, businessType, logoImage, phone, address, city }: SiteHeaderProps) {
+  const t = useT();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const base = `/b/${slug}`;
+  const links = [
+    { href: "", label: t("Kryefaqja", "Home") },
+    { href: "/services", label: t("Shërbimet", "Services") },
+    { href: "/gallery", label: t("Galeria", "Gallery") },
+    { href: "/about", label: t("Rreth nesh", "About") },
+    { href: "/manage", label: t("Rezervimi im", "Manage booking") },
+  ];
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -56,14 +58,14 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
                 {phone}
               </a>
             ) : null}
-            <span className="opacity-85">Walk-ins welcome · Booking recommended</span>
+            <span className="opacity-85">{t("Mund të vini edhe pa rezervim · Rekomandohet rezervimi", "Walk-ins welcome · Booking recommended")}</span>
           </div>
         </div>
       </div>
 
       <header className="site-header">
         <div className="site-container flex h-[4.4rem] items-center justify-between gap-3">
-          <Link href={base} className="flex min-w-0 items-center gap-3" aria-label={`${name} — home`}>
+          <Link href={base} className="flex min-w-0 items-center gap-3" aria-label={`${name} — ${t("kryefaqja", "home")}`}>
             {logoImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -90,7 +92,7 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Business pages">
+          <nav className="hidden items-center gap-7 lg:flex" aria-label={t("Faqet e biznesit", "Business pages")}>
             {links.map((link) => (
               <Link
                 key={link.href}
@@ -104,9 +106,10 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
           </nav>
 
           <div className="flex items-center gap-2">
+            <LangSwitcher />
             <Link href={`${base}/book`} className="site-btn site-btn-primary site-btn-sm hidden sm:inline-flex">
               <IconCalendar className="h-4 w-4" />
-              Book an appointment
+              {t("Rezervo termin", "Book an appointment")}
             </Link>
             <button
               type="button"
@@ -114,7 +117,7 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
               className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--_line-strong)] lg:hidden"
               aria-expanded={open}
               aria-controls="mobile-menu"
-              aria-label={open ? "Close menu" : "Open menu"}
+              aria-label={open ? t("Mbyll menunë", "Close menu") : t("Hap menunë", "Open menu")}
             >
               {open ? <IconX className="h-5 w-5" /> : <IconMenu className="h-5 w-5" />}
             </button>
@@ -123,7 +126,7 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
 
         {open ? (
           <div id="mobile-menu" className="border-t border-[var(--_line)] lg:hidden">
-            <nav className="site-container flex flex-col py-3" aria-label="Mobile navigation">
+            <nav className="site-container flex flex-col py-3" aria-label={t("Navigimi celular", "Mobile navigation")}>
               {links.map((link) => (
                 <Link
                   key={link.href}
@@ -141,12 +144,12 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
               <div className="mt-3 flex flex-col gap-2 border-t border-[var(--_line)] pt-4">
                 <Link href={`${base}/book`} onClick={() => setOpen(false)} className="site-btn site-btn-primary w-full">
                   <IconCalendar className="h-4 w-4" />
-                  Book an appointment
+                  {t("Rezervo termin", "Book an appointment")}
                 </Link>
                 {phone ? (
                   <a href={`tel:${phone.replace(/\s+/g, "")}`} className="site-btn site-btn-outline w-full">
                     <IconPhone className="h-4 w-4" />
-                    Call {phone}
+                    {t("Telefono", "Call")} {phone}
                   </a>
                 ) : null}
               </div>

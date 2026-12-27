@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth";
 import { getCategories, getServices, getStaff } from "@/lib/businesses";
 import { ServicesClient } from "@/components/admin/ServicesClient";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Services · Admin",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Shërbimet · Admin", "Services · Admin"), robots: { index: false, follow: false } };
+}
 
 export default async function AdminServicesPage() {
   const session = await getAdminSession();

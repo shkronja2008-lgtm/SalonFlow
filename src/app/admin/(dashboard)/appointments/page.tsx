@@ -12,13 +12,14 @@ import {
 } from "@/lib/format";
 import { AppointmentsClient, type AppointmentsView, type StatusFilter } from "@/components/admin/AppointmentsClient";
 import type { BookingStatus } from "@/lib/types";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Appointments · Admin",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Takimet · Admin", "Appointments · Admin"), robots: { index: false, follow: false } };
+}
 
 const STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 

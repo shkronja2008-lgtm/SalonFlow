@@ -16,22 +16,14 @@ import {
   IconUsers,
   IconX,
 } from "@/components/icons";
+import { useT } from "@/components/LangProvider";
+import { LangSwitcher } from "@/components/LangSwitcher";
 
 export interface AdminShellProps {
   user: { name: string; email: string; role: string };
   business: { name: string; slug: string; businessType: string; logoImage: string; isDemo: boolean };
   children: ReactNode;
 }
-
-const NAV_ITEMS = [
-  { href: "/admin", label: "Overview", icon: IconGrid, exact: true },
-  { href: "/admin/appointments", label: "Appointments", icon: IconCalendar },
-  { href: "/admin/services", label: "Services", icon: IconScissors },
-  { href: "/admin/staff", label: "Team", icon: IconUsers },
-  { href: "/admin/gallery", label: "Gallery", icon: IconImage },
-  { href: "/admin/website", label: "Website", icon: IconPalette },
-  { href: "/admin/testimonials", label: "Reviews", icon: IconStar },
-];
 
 function initialsOf(name: string): string {
   return name
@@ -43,6 +35,16 @@ function initialsOf(name: string): string {
 }
 
 export function AdminShell({ user, business, children }: AdminShellProps) {
+  const t = useT();
+  const navItems = [
+    { href: "/admin", label: t("Përmbledhje", "Overview"), icon: IconGrid, exact: true },
+    { href: "/admin/appointments", label: t("Takimet", "Appointments"), icon: IconCalendar },
+    { href: "/admin/services", label: t("Shërbimet", "Services"), icon: IconScissors },
+    { href: "/admin/staff", label: t("Ekipi", "Team"), icon: IconUsers },
+    { href: "/admin/gallery", label: t("Galeria", "Gallery"), icon: IconImage },
+    { href: "/admin/website", label: t("Faqja", "Website"), icon: IconPalette },
+    { href: "/admin/testimonials", label: t("Vlerësimet", "Reviews"), icon: IconStar },
+  ];
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -71,7 +73,7 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
   const sidebar = (onNavigate?: () => void) => (
     <>
       <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-4">
-        <Link href="/admin" onClick={onNavigate} className="flex items-center gap-2.5" aria-label="SalonFlow admin">
+        <Link href="/admin" onClick={onNavigate} className="flex items-center gap-2.5" aria-label={t("Admini i SalonFlow", "SalonFlow admin")}>
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-espresso text-cream">
             <IconScissors className="h-[18px] w-[18px]" />
           </span>
@@ -79,16 +81,19 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
             Salon<span className="text-caramel-deep">Flow</span>
           </span>
         </Link>
-        {onNavigate ? (
-          <button
-            type="button"
-            onClick={onNavigate}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-soft hover:bg-sand"
-            aria-label="Close menu"
-          >
-            <IconX className="h-4.5 w-4.5" />
-          </button>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          <LangSwitcher className="text-ink-soft" />
+          {onNavigate ? (
+            <button
+              type="button"
+              onClick={onNavigate}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-soft hover:bg-sand"
+              aria-label={t("Mbyll menunë", "Close menu")}
+            >
+              <IconX className="h-4.5 w-4.5" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="mx-4 flex items-center gap-3 rounded-2xl border border-line bg-linen px-3 py-3">
@@ -106,8 +111,8 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
         </div>
       </div>
 
-      <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Dashboard">
-        {NAV_ITEMS.map((item) => {
+      <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label={t("Paneli", "Dashboard")}>
+        {navItems.map((item) => {
           const active = isActive(item.href, item.exact);
           return (
             <Link
@@ -129,8 +134,10 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
       <div className="border-t border-line px-4 py-4">
         {business.isDemo ? (
           <p className="mb-3 rounded-xl bg-sand px-3 py-2 text-[0.7rem] leading-relaxed text-taupe">
-            <span className="font-bold text-caramel-deep">Demo workspace.</span> Sample records created for the demo
-            are labelled <span className="font-bold">Demo data</span>; anything you add is real business data.
+            <span className="font-bold text-caramel-deep">{t("Hapësirë demo.", "Demo workspace.")}</span>{" "}
+            {t("Regjistrimet shembull të krijuara për demonstrim shënohen", "Sample records created for the demo are labelled")}{" "}
+            <span className="font-bold">{t("Të dhëna demo", "Demo data")}</span>
+            {t("; çdo gjë që shtoni ju është e dhënë reale e biznesit.", "; anything you add is real business data.")}
           </p>
         ) : null}
         <a
@@ -139,7 +146,7 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
           rel="noreferrer"
           className="admin-btn admin-btn-secondary admin-btn-sm mb-2 w-full"
         >
-          <IconExternalLink className="h-3.5 w-3.5" /> View public website
+          <IconExternalLink className="h-3.5 w-3.5" /> {t("Shiko faqen publike", "View public website")}
         </a>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -151,9 +158,9 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
             onClick={signOut}
             disabled={signingOut}
             className="admin-btn admin-btn-ghost admin-btn-sm shrink-0"
-            title="Sign out"
+            title={t("Dilni", "Sign out")}
           >
-            <IconLogout className="h-3.5 w-3.5" /> {signingOut ? "…" : "Sign out"}
+            <IconLogout className="h-3.5 w-3.5" /> {signingOut ? "…" : t("Dilni", "Sign out")}
           </button>
         </div>
       </div>
@@ -169,12 +176,12 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
       </aside>
 
       {drawerOpen ? (
-        <div className="fixed inset-0 z-60 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="fixed inset-0 z-60 lg:hidden" role="dialog" aria-modal="true" aria-label={t("Menyja", "Menu")}>
           <button
             type="button"
             className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
-            aria-label="Close menu"
+            aria-label={t("Mbyll menunë", "Close menu")}
           />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[86vw] flex-col bg-cream shadow-pop">
             {sidebar(() => setDrawerOpen(false))}
@@ -188,7 +195,7 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
             type="button"
             onClick={() => setDrawerOpen(true)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong text-ink"
-            aria-label="Open menu"
+            aria-label={t("Hap menunë", "Open menu")}
             aria-expanded={drawerOpen}
           >
             <IconMenu className="h-5 w-5" />
@@ -204,18 +211,21 @@ export function AdminShell({ user, business, children }: AdminShellProps) {
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-ink">{business.name}</p>
-              <p className="truncate text-[0.64rem] font-semibold tracking-wide text-taupe uppercase">Admin dashboard</p>
+              <p className="truncate text-[0.64rem] font-semibold tracking-wide text-taupe uppercase">{t("Paneli i administrimit", "Admin dashboard")}</p>
             </div>
           </div>
-          <a
-            href={`/b/${business.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong text-ink-soft"
-            aria-label="View public website"
-          >
-            <IconExternalLink className="h-4 w-4" />
-          </a>
+          <div className="flex items-center gap-1.5">
+            <LangSwitcher className="text-ink-soft" />
+            <a
+              href={`/b/${business.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong text-ink-soft"
+              aria-label={t("Shiko faqen publike", "View public website")}
+            >
+              <IconExternalLink className="h-4 w-4" />
+            </a>
+          </div>
         </header>
 
         <main className="min-w-0 flex-1">

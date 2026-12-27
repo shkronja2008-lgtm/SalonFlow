@@ -20,6 +20,8 @@ import {
   phoneHref,
 } from "@/lib/format";
 import type { AvailabilitySlot, Booking } from "@/lib/types";
+import { useLang, useT } from "@/components/LangProvider";
+import type { Lang } from "@/lib/i18n";
 
 export interface StaffOption {
   id: number;
@@ -40,22 +42,10 @@ export interface AppointmentModalProps {
   onChanged: (message: string) => void;
 }
 
-const REQUEST_STATUS_LABELS: Record<string, string> = {
-  open: "Open",
-  applied: "Applied",
-  declined: "Declined",
-  withdrawn: "Withdrawn",
-};
-
-const SOURCE_LABELS: Record<string, string> = {
-  online: "Online booking",
-  admin: "Added by admin",
-  demo: "Demo seed",
-};
-
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function formatTimeLabel(time: string): string {
+function formatTimeLabel(time: string, lang: Lang = "en"): string {
+  if (lang === "sq") return time;
   const [hourText, minute] = time.split(":");
   const hour = Number(hourText);
   const suffix = hour >= 12 ? "PM" : "AM";
@@ -83,6 +73,19 @@ export function AppointmentModal({
   onClose,
   onChanged,
 }: AppointmentModalProps) {
+  const t = useT();
+  const lang = useLang();
+  const requestStatusLabels: Record<string, string> = {
+    open: t("E hapur", "Open"),
+    applied: t("Zbatuar", "Applied"),
+    declined: t("Refuzuar", "Declined"),
+    withdrawn: t("Tërhequr", "Withdrawn"),
+  };
+  const sourceLabels: Record<string, string> = {
+    online: t("Rezervim online", "Online booking"),
+    admin: t("Shtuar nga admini", "Added by admin"),
+    demo: t("Të dhëna demo", "Demo seed"),
+  };
   const [mode, setMode] = useState<"details" | "reschedule">("details");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +147,10 @@ export function AppointmentModal({
           setAvailabilityResult({
             key: availabilityKey,
             slots: [],
-            error: "Suggested times could not be loaded. You can still enter a time manually below.",
+            error: t(
+              "Orare e sugjeruara nuk u ngarkuan. Gjithsesi mund të shkruani një orar manualisht më poshtë.",
+              "Suggested times could not be loaded. You can still enter a time manually below.",
+            ),
           });
           return;
         }
@@ -155,21 +161,30 @@ export function AppointmentModal({
         setAvailabilityResult({
           key: availabilityKey,
           slots: [],
-          error: "Suggested times could not be loaded. You can still enter a time manually below.",
+          error: t(
+            "Orare e sugjeruara nuk u ngarkuan. Gjithsesi mund të shkruani një orar manualisht më poshtë.",
+            "Suggested times could not be loaded. You can still enter a time manually below.",
+          ),
         });
       });
     return () => controller.abort();
-  }, [availabilityKey, booking.serviceId, rDate, rStaff, slug]);
+  }, [availabilityKey, booking.serviceId, rDate, rStaff, slug, t]);
 
   const isActiveBooking = booking.status === "pending" || booking.status === "confirmed";
   const requests = booking.requests ?? [];
 
   const runStatus = async (action: "confirm" | "reject" | "cancel" | "complete") => {
     const messages: Record<string, string> = {
-      confirm: `Confirmed ${booking.reference} for ${booking.customerName}.`,
-      reject: `Rejected the request from ${booking.customerName}. The slot was released.`,
-      cancel: `Cancelled ${booking.reference}. The customer’s private link now shows the cancellation.`,
-      complete: `Marked ${booking.reference} as completed.`,
+      confirm: t(`U konfirmua ${booking.reference} për ${booking.customerName}.`, `Confirmed ${booking.reference} for ${booking.customerName}.`),
+      reject: t(
+        `Kërkesa nga ${booking.customerName} u refuzua. Orari u lirua.`,
+        `Rejected the request from ${booking.customerName}. The slot was released.`,
+      ),
+      cancel: t(
+        `${booking.reference} u anulua. Lidhja private e klientit tani shfaq anulimin.`,
+        `Cancelled ${booking.reference}. The customer’s private link now shows the cancellation.`,
+      ),
+      complete: t(`${booking.reference} u shënua si i përfunduar.`, `Marked ${booking.reference} as completed.`),
     };
     setBusyKey(`status-${action}`);
     setError(null);
@@ -197,8 +212,8 @@ export function AppointmentModal({
     }
     onChanged(
       action === "approve"
-        ? "Reschedule request approved — the appointment has been moved."
-        : "Reschedule request declined. The original time is unchanged.",
+        ? t("Kërkesa për riplanifikim u miratua — takimi u zhvendos.", "Reschedule request approved — the appointment has been moved.")
+        : t("Kërkesa për riplanifikim u refuzua. Orari origjinal mbetet i pandryshuar.", "Reschedule request declined. The original time is unchanged."),
     );
   };
 
@@ -206,12 +221,15 @@ export function AppointmentModal({
     event.preventDefault();
     setRError(null);
     const nextErrors: Record<string, string> = {};
-    if (!rDate) nextErrors.date = "Choose a new date.";
-    else if (rDate < today) nextErrors.date = "Choose today or a future date.";
-    else if (rDate > maxDate) nextErrors.date = "That date is beyond your booking window.";
-    if (!TIME_RE.test(rTime)) nextErrors.startTime = "Choose an available time or enter HH:MM.";
+    if (!rDate) nextErrors.date = t("Zgjidhni një datë të re.", "Choose a new date.");
+    else if (rDate < today) nextErrors.date = t("Zgjidhni sot ose një datë të ardhshme.", "Choose today or a future date.");
+    else if (rDate > maxDate) nextErrors.date = t("Ajo datë është përtej periudhës suaj të rezervimit.", "That date is beyond your booking window.");
+    if (!TIME_RE.test(rTime)) nextErrors.startTime = t("Zgjidhni një orar të lirë ose shkruani HH:MM.", "Choose an available time or enter HH:MM.");
     if (rDate === booking.date && rTime === booking.startTime) {
-      nextErrors.startTime = "Pick a different date or time from the current appointment.";
+      nextErrors.startTime = t(
+        "Zgjidhni një datë ose orar ndryshe nga takimi aktual.",
+        "Pick a different date or time from the current appointment.",
+      );
     }
     setRFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -228,7 +246,12 @@ export function AppointmentModal({
       if (result.error.code === "SLOT_UNAVAILABLE") setAvailabilityTick((tick) => tick + 1);
       return;
     }
-    onChanged(`Moved ${booking.reference} to ${formatDateMedium(rDate)} at ${rTime}.`);
+    onChanged(
+      t(
+        `${booking.reference} u zhvendos te ${formatDateMedium(rDate, lang)} në orën ${rTime}.`,
+        `Moved ${booking.reference} to ${formatDateMedium(rDate, lang)} at ${rTime}.`,
+      ),
+    );
   };
 
   const closeModal = () => {
@@ -236,11 +259,14 @@ export function AppointmentModal({
     onClose();
   };
 
-  const modalTitle = mode === "reschedule" ? "Reschedule appointment" : booking.customerName;
+  const modalTitle = mode === "reschedule" ? t("Riplanifiko takimin", "Reschedule appointment") : booking.customerName;
   const modalSubtitle =
     mode === "reschedule"
-      ? `${booking.serviceName} · currently ${formatDateMedium(booking.date)} at ${booking.startTime}`
-      : `Reference ${booking.reference} · ${SOURCE_LABELS[booking.source] ?? booking.source}`;
+      ? t(
+          `${booking.serviceName} · aktualisht ${formatDateMedium(booking.date, lang)} në orën ${booking.startTime}`,
+          `${booking.serviceName} · currently ${formatDateMedium(booking.date, lang)} at ${booking.startTime}`,
+        )
+      : `${t("Referenca", "Reference")} ${booking.reference} · ${sourceLabels[booking.source] ?? booking.source}`;
 
   return (
     <Modal
@@ -261,15 +287,15 @@ export function AppointmentModal({
               }}
               disabled={busyKey !== null}
             >
-              Back to details
+              {t("Kthehu te detajet", "Back to details")}
             </button>
             <button type="submit" form="reschedule-form" className="admin-btn admin-btn-primary" disabled={busyKey !== null}>
-              {busyKey === "reschedule" ? <Spinner /> : <IconCheck className="h-4 w-4" />} Move appointment
+              {busyKey === "reschedule" ? <Spinner /> : <IconCheck className="h-4 w-4" />} {t("Zhvendos takimin", "Move appointment")}
             </button>
           </>
         ) : (
           <button type="button" className="admin-btn admin-btn-secondary" onClick={closeModal}>
-            Close
+            {t("Mbyll", "Close")}
           </button>
         )
       }
@@ -285,35 +311,38 @@ export function AppointmentModal({
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={booking.status} />
             {booking.isDemo ? <DemoBadge /> : null}
-            <span className="admin-badge bg-sand text-ink-soft">{SOURCE_LABELS[booking.source] ?? booking.source}</span>
+            <span className="admin-badge bg-sand text-ink-soft">{sourceLabels[booking.source] ?? booking.source}</span>
             <span className="ml-auto font-mono text-xs font-semibold text-taupe">{booking.reference}</span>
           </div>
 
           {booking.isDemo ? (
             <p className="rounded-xl bg-sand px-3.5 py-2.5 text-xs leading-relaxed text-taupe">
-              This is sample demo data created by the seed script — not a real customer.
+              {t(
+                "Këto janë të dhëna demo të krijuara nga skripti i mbjelljes — jo një klient real.",
+                "This is sample demo data created by the seed script — not a real customer.",
+              )}
             </p>
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Detail label="Service">
+            <Detail label={t("Shërbimi", "Service")}>
               <p className="font-semibold">{booking.serviceName}</p>
               <p className="text-xs text-taupe">
-                {formatDuration(booking.durationMinutes)} · {formatMoney(booking.priceCents, currency)}
+                {formatDuration(booking.durationMinutes, lang)} · {formatMoney(booking.priceCents, currency, lang)}
               </p>
             </Detail>
-            <Detail label="Specialist">
-              <p className="font-semibold">{booking.staffName || "First available"}</p>
+            <Detail label={t("Specialisti", "Specialist")}>
+              <p className="font-semibold">{booking.staffName || t("I pari i lirë", "First available")}</p>
             </Detail>
-            <Detail label="Date">
-              <p className="font-semibold">{formatDateLong(booking.date)}</p>
+            <Detail label={t("Data", "Date")}>
+              <p className="font-semibold">{formatDateLong(booking.date, lang)}</p>
             </Detail>
-            <Detail label="Time">
+            <Detail label={t("Ora", "Time")}>
               <p className="font-semibold">
                 {booking.startTime} – {booking.endTime}
               </p>
             </Detail>
-            <Detail label="Customer">
+            <Detail label={t("Klienti", "Customer")}>
               <p className="font-semibold">{booking.customerName}</p>
               <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                 <a href={phoneHref(booking.customerPhone)} className="font-semibold text-espresso hover:underline">
@@ -324,12 +353,12 @@ export function AppointmentModal({
                 </a>
               </p>
             </Detail>
-            <Detail label="Booked">
-              <p className="font-semibold">{formatDateTimeStamp(booking.createdAt)}</p>
+            <Detail label={t("Rezervuar", "Booked")}>
+              <p className="font-semibold">{formatDateTimeStamp(booking.createdAt, lang)}</p>
               {booking.cancelledAt ? (
                 <p className="mt-0.5 text-xs text-danger">
-                  Cancelled {formatDateTimeStamp(booking.cancelledAt)}
-                  {booking.cancelledBy ? ` by ${booking.cancelledBy}` : ""}
+                  {t("Anuluar", "Cancelled")} {formatDateTimeStamp(booking.cancelledAt, lang)}
+                  {booking.cancelledBy ? ` ${t("nga", "by")} ${booking.cancelledBy}` : ""}
                 </p>
               ) : null}
             </Detail>
@@ -337,7 +366,7 @@ export function AppointmentModal({
 
           {booking.note ? (
             <div>
-              <p className="admin-label">Customer note</p>
+              <p className="admin-label">{t("Shënimi i klientit", "Customer note")}</p>
               <p className="rounded-xl border border-line bg-cream px-3.5 py-3 text-sm leading-relaxed text-ink-soft">
                 “{booking.note}”
               </p>
@@ -347,7 +376,7 @@ export function AppointmentModal({
           {requests.length > 0 ? (
             <div>
               <p className="admin-label flex items-center gap-1.5">
-                <IconRepeat className="h-3.5 w-3.5" /> Reschedule requests
+                <IconRepeat className="h-3.5 w-3.5" /> {t("Kërkesat për riplanifikim", "Reschedule requests")}
               </p>
               <ul className="space-y-2.5">
                 {requests.map((request) => {
@@ -363,12 +392,12 @@ export function AppointmentModal({
                   return (
                     <li key={request.id} className="rounded-xl border border-line bg-linen px-3.5 py-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`admin-badge ${badgeClass}`}>{REQUEST_STATUS_LABELS[request.status]}</span>
+                        <span className={`admin-badge ${badgeClass}`}>{requestStatusLabels[request.status] ?? request.status}</span>
                         <span className="text-sm font-bold text-ink">
-                          {formatDateMedium(request.requestedDate)} at {request.requestedTime}
+                          {formatDateMedium(request.requestedDate, lang)} {t("në orën", "at")} {request.requestedTime}
                         </span>
                         <span className="ml-auto text-[0.68rem] text-taupe">
-                          Sent {formatDateTimeStamp(request.createdAt)}
+                          {t("Dërguar", "Sent")} {formatDateTimeStamp(request.createdAt, lang)}
                         </span>
                       </div>
                       {request.message ? (
@@ -382,8 +411,7 @@ export function AppointmentModal({
                             disabled={busyKey !== null || !isActiveBooking}
                             onClick={() => void resolveRequest(request.id, "approve")}
                           >
-                            {busy ? <Spinner className="h-3.5 w-3.5" /> : <IconCheck className="h-3.5 w-3.5" />} Approve
-                            &amp; move
+                            {busy ? <Spinner className="h-3.5 w-3.5" /> : <IconCheck className="h-3.5 w-3.5" />} {t("Mirato dhe zhvendos", "Approve & move")}
                           </button>
                           <button
                             type="button"
@@ -391,10 +419,13 @@ export function AppointmentModal({
                             disabled={busyKey !== null}
                             onClick={() => void resolveRequest(request.id, "decline")}
                           >
-                            <IconX className="h-3.5 w-3.5" /> Decline
+                            <IconX className="h-3.5 w-3.5" /> {t("Refuzo", "Decline")}
                           </button>
                           <span className="self-center text-[0.7rem] text-taupe">
-                            Approving moves the appointment if the requested time is still free.
+                            {t(
+                              "Miratimi e zhvendos takimin nëse orari i kërkuar është ende i lirë.",
+                              "Approving moves the appointment if the requested time is still free.",
+                            )}
                           </span>
                         </div>
                       ) : null}
@@ -407,14 +438,20 @@ export function AppointmentModal({
 
           {isActiveBooking ? (
             <div className="rounded-2xl border border-line bg-linen p-4">
-              <p className="text-[0.64rem] font-bold tracking-[0.1em] text-taupe uppercase">Manage appointment</p>
+              <p className="text-[0.64rem] font-bold tracking-[0.1em] text-taupe uppercase">{t("Menaxho takimin", "Manage appointment")}</p>
 
               {confirmAction ? (
                 <div className="mt-3">
                   <Alert tone="warning">
                     {confirmAction === "cancel"
-                      ? "Cancel this appointment? The time slot will be released for other customers."
-                      : "Reject this pending request? It will be cancelled and the slot released."}
+                      ? t(
+                          "Ta anuloni këtë takim? Orari do të lirohet për klientë të tjerë.",
+                          "Cancel this appointment? The time slot will be released for other customers.",
+                        )
+                      : t(
+                          "Ta refuzoni këtë kërkesë në pritje? Do të anulohet dhe orari do të lirohet.",
+                          "Reject this pending request? It will be cancelled and the slot released.",
+                        )}
                   </Alert>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
@@ -424,7 +461,9 @@ export function AppointmentModal({
                       onClick={() => void runStatus(confirmAction)}
                     >
                       {busyKey === `status-${confirmAction}` ? <Spinner /> : <IconX className="h-4 w-4" />}
-                      {confirmAction === "cancel" ? "Yes, cancel appointment" : "Yes, reject request"}
+                      {confirmAction === "cancel"
+                        ? t("Po, anuloje takimin", "Yes, cancel appointment")
+                        : t("Po, refuzoje kërkesën", "Yes, reject request")}
                     </button>
                     <button
                       type="button"
@@ -432,7 +471,7 @@ export function AppointmentModal({
                       onClick={() => setConfirmAction(null)}
                       disabled={busyKey !== null}
                     >
-                      Keep it
+                      {t("Mbaje", "Keep it")}
                     </button>
                   </div>
                 </div>
@@ -446,7 +485,7 @@ export function AppointmentModal({
                         disabled={busyKey !== null}
                         onClick={() => void runStatus("confirm")}
                       >
-                        {busyKey === "status-confirm" ? <Spinner /> : <IconCheck className="h-4 w-4" />} Confirm
+                        {busyKey === "status-confirm" ? <Spinner /> : <IconCheck className="h-4 w-4" />} {t("Konfirmo", "Confirm")}
                       </button>
                       <button
                         type="button"
@@ -454,7 +493,7 @@ export function AppointmentModal({
                         disabled={busyKey !== null}
                         onClick={() => setConfirmAction("reject")}
                       >
-                        <IconX className="h-4 w-4" /> Reject
+                        <IconX className="h-4 w-4" /> {t("Refuzo", "Reject")}
                       </button>
                     </>
                   ) : (
@@ -464,7 +503,7 @@ export function AppointmentModal({
                       disabled={busyKey !== null}
                       onClick={() => void runStatus("complete")}
                     >
-                      {busyKey === "status-complete" ? <Spinner /> : <IconCheck className="h-4 w-4" />} Mark as completed
+                      {busyKey === "status-complete" ? <Spinner /> : <IconCheck className="h-4 w-4" />} {t("Shëno si e përfunduar", "Mark as completed")}
                     </button>
                   )}
                   <button
@@ -478,7 +517,7 @@ export function AppointmentModal({
                       setMode("reschedule");
                     }}
                   >
-                    <IconClock className="h-4 w-4" /> Reschedule
+                    <IconClock className="h-4 w-4" /> {t("Riplanifiko", "Reschedule")}
                   </button>
                   <button
                     type="button"
@@ -486,22 +525,31 @@ export function AppointmentModal({
                     disabled={busyKey !== null}
                     onClick={() => setConfirmAction("cancel")}
                   >
-                    Cancel appointment
+                    {t("Anulo takimin", "Cancel appointment")}
                   </button>
                 </div>
               )}
 
               {!serviceExists ? (
                 <p className="mt-3 text-[0.72rem] leading-relaxed text-taupe">
-                  The original service was removed from your catalogue, so this appointment cannot be moved. You can
-                  still confirm, complete or cancel it.
+                  {t(
+                    "Shërbimi origjinal u hoq nga katalogu juaj, prandaj ky takim nuk mund të zhvendoset. Gjithsesi mund ta konfirmoni, përfundoni ose anuloni atë.",
+                    "The original service was removed from your catalogue, so this appointment cannot be moved. You can still confirm, complete or cancel it.",
+                  )}
                 </p>
               ) : null}
             </div>
           ) : booking.status === "cancelled" ? (
             <p className="text-xs leading-relaxed text-taupe">
-              This appointment was cancelled{booking.cancelledBy ? ` by ${booking.cancelledBy}` : ""}. It no longer
-              blocks the calendar.
+              {booking.cancelledBy
+                ? t(
+                    `Ky takim u anulua nga ${booking.cancelledBy}. Nuk e bllokon më kalendarin.`,
+                    `This appointment was cancelled by ${booking.cancelledBy}. It no longer blocks the calendar.`,
+                  )
+                : t(
+                    "Ky takim u anulua. Nuk e bllokon më kalendarin.",
+                    "This appointment was cancelled. It no longer blocks the calendar.",
+                  )}
             </p>
           ) : null}
         </div>
@@ -512,7 +560,7 @@ export function AppointmentModal({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="reschedule-date" className="admin-label">
-                New date <span className="text-danger">*</span>
+                {t("Data e re", "New date")} <span className="text-danger">*</span>
               </label>
               <input
                 id="reschedule-date"
@@ -532,7 +580,7 @@ export function AppointmentModal({
             </div>
             <div>
               <label htmlFor="reschedule-staff" className="admin-label">
-                Specialist
+                {t("Specialisti", "Specialist")}
               </label>
               <select
                 id="reschedule-staff"
@@ -543,12 +591,12 @@ export function AppointmentModal({
                 }}
                 className="admin-input"
               >
-                <option value="any">First available</option>
+                <option value="any">{t("I pari i lirë", "First available")}</option>
                 {eligibleStaff.map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.name}
-                    {member.id === booking.staffId ? " (current)" : ""}
-                    {!member.isActive ? " — inactive" : ""}
+                    {member.id === booking.staffId ? ` (${t("aktual", "current")})` : ""}
+                    {!member.isActive ? ` — ${t("joaktiv", "inactive")}` : ""}
                   </option>
                 ))}
               </select>
@@ -557,11 +605,11 @@ export function AppointmentModal({
 
           <div>
             <p className="admin-label">
-              Available times {rDate ? `· ${formatDateMedium(rDate)}` : ""}
+              {t("Orare të lira", "Available times")} {rDate ? `· ${formatDateMedium(rDate, lang)}` : ""}
             </p>
             {availability.loading ? (
               <p className="flex items-center gap-2 rounded-xl border border-line bg-linen px-3.5 py-3 text-xs font-semibold text-taupe" role="status">
-                <Spinner /> Checking live availability…
+                <Spinner /> {t("Duke kontrolluar disponueshmërinë në kohë reale…", "Checking live availability…")}
               </p>
             ) : availability.error ? (
               <p className="rounded-xl border border-line bg-linen px-3.5 py-3 text-xs leading-relaxed text-taupe">
@@ -569,8 +617,15 @@ export function AppointmentModal({
               </p>
             ) : availability.slots.length === 0 ? (
               <p className="rounded-xl border border-line bg-linen px-3.5 py-3 text-xs leading-relaxed text-taupe">
-                No free times were found for this date{rStaff !== "any" ? ` with ${staff.find((m) => m.id === rStaff)?.name ?? "this specialist"}` : ""}.
-                Try another date or specialist — or enter a manual time if you are moving things around.
+                {rStaff !== "any"
+                  ? t(
+                      `Nuk u gjetën orare të lira për këtë datë me ${staff.find((m) => m.id === rStaff)?.name ?? "këtë specialist"}. Provoni një datë ose specialist tjetër — ose shkruani një orar manualisht nëse po riorganizoni gjërat.`,
+                      `No free times were found for this date with ${staff.find((m) => m.id === rStaff)?.name ?? "this specialist"}. Try another date or specialist — or enter a manual time if you are moving things around.`,
+                    )
+                  : t(
+                      "Nuk u gjetën orare të lira për këtë datë. Provoni një datë ose specialist tjetër — ose shkruani një orar manualisht nëse po riorganizoni gjërat.",
+                      "No free times were found for this date. Try another date or specialist — or enter a manual time if you are moving things around.",
+                    )}
               </p>
             ) : (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -588,7 +643,7 @@ export function AppointmentModal({
                         ? "border-espresso bg-espresso text-cream"
                         : "border-line-strong bg-cream text-ink hover:border-espresso"
                     }`}
-                    title={item.endTime ? `Ends ${formatTimeLabel(item.endTime)}` : undefined}
+                    title={item.endTime ? t(`Përfundon ${formatTimeLabel(item.endTime, lang)}`, `Ends ${formatTimeLabel(item.endTime, lang)}`) : undefined}
                   >
                     {item.time}
                   </button>
@@ -601,14 +656,14 @@ export function AppointmentModal({
                 className="admin-btn admin-btn-ghost admin-btn-sm mt-2 !px-1"
                 onClick={() => setAvailabilityTick((tick) => tick + 1)}
               >
-                <IconRepeat className="h-3.5 w-3.5" /> Refresh times
+                <IconRepeat className="h-3.5 w-3.5" /> {t("Rifresko oraret", "Refresh times")}
               </button>
             ) : null}
           </div>
 
           <div>
             <label htmlFor="reschedule-time" className="admin-label">
-              Or enter a time manually
+              {t("Ose shkruani orarin manualisht", "Or enter a time manually")}
             </label>
             <input
               id="reschedule-time"
@@ -623,20 +678,24 @@ export function AppointmentModal({
             />
             {rFieldErrors.startTime ? <p className="admin-field-error">{rFieldErrors.startTime}</p> : null}
             <p className="admin-hint">
-              Suggested times respect opening hours, the specialist’s schedule, breaks and existing bookings. Manual
-              times are re-checked when you save. Duration stays {formatDuration(booking.durationMinutes)}.
+              {t(
+                `Oraret e sugjeruara respektojnë orarin e punës, orarin e specialistit, pushimet dhe rezervimet ekzistuese. Oraret manuale rikontrollohen kur ruani. Kohëzgjatja mbetet ${formatDuration(booking.durationMinutes, lang)}.`,
+                `Suggested times respect opening hours, the specialist’s schedule, breaks and existing bookings. Manual times are re-checked when you save. Duration stays ${formatDuration(booking.durationMinutes, lang)}.`,
+              )}
             </p>
           </div>
 
           {rTime ? (
             <div className="flex items-center gap-2 rounded-xl bg-sand px-3.5 py-2.5 text-xs font-semibold text-ink-soft">
               <IconArrowRight className="h-3.5 w-3.5 text-caramel-deep" />
-              Moving from {formatDateMedium(booking.date)} at {booking.startTime} to {formatDateMedium(rDate)} at{" "}
-              {rTime}
+              {t(
+                `Zhvendosje nga ${formatDateMedium(booking.date, lang)} në orën ${booking.startTime} te ${formatDateMedium(rDate, lang)} në orën ${rTime}`,
+                `Moving from ${formatDateMedium(booking.date, lang)} at ${booking.startTime} to ${formatDateMedium(rDate, lang)} at ${rTime}`,
+              )}
             </div>
           ) : (
             <p className="flex items-center gap-2 rounded-xl bg-linen px-3.5 py-2.5 text-xs text-taupe">
-              <IconAlert className="h-3.5 w-3.5 shrink-0" /> Pick a suggested time or type one in HH:MM format.
+              <IconAlert className="h-3.5 w-3.5 shrink-0" /> {t("Zgjidhni një orar të sugjeruar ose shkruani një në formatin HH:MM.", "Pick a suggested time or type one in HH:MM format.")}
             </p>
           )}
         </form>

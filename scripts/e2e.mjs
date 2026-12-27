@@ -67,7 +67,11 @@ async function test(name, fn) {
 
 async function http(method, urlPath, options = {}) {
   const headers = { ...(options.headers || {}) };
-  if (options.cookie) headers.cookie = options.cookie;
+  // Most checks assert English copy, so default the language cookie to English
+  // unless a test asks for Albanian (lang: "sq") or no cookie at all (lang: null).
+  const langCookie = options.lang === null ? null : `sf_lang=${options.lang ?? "en"}`;
+  const cookies = [options.cookie, langCookie].filter(Boolean);
+  if (cookies.length > 0) headers.cookie = cookies.join("; ");
   if (options.ip) headers["x-forwarded-for"] = options.ip;
   let body;
   if (options.form) {
@@ -220,6 +224,27 @@ await test("Lumière storefront only shows its own content", async () => {
   assert.ok(!services.text.includes("Classic Manicure"), "Studio Belle service leaked into Lumière's page");
   assert.ok(!services.text.includes("Precision Haircut"), "Studio Belle service leaked into Lumière's page");
   assert.ok(!services.text.includes("Arta Krasniqi"), "Studio Belle stylist leaked into Lumière's page");
+});
+
+await test("Albanian is the default language; sf_lang=en switches to English", async () => {
+  const rootSq = await http("GET", "/", { lang: null });
+  assert.equal(rootSq.status, 200);
+  assert.ok(rootSq.text.includes('lang="sq"'), "root page should default to Albanian");
+  assert.ok(rootSq.text.includes("Zgjidh një biznes"), "root page is missing Albanian copy");
+  const rootEn = await http("GET", "/", { lang: "en" });
+  assert.ok(rootEn.text.includes('lang="en"'), "root page should honour sf_lang=en");
+  assert.ok(rootEn.text.includes("Online booking that works"), "root page is missing English copy");
+
+  const storeSq = await http("GET", "/b/studio-belle", { lang: null });
+  assert.ok(storeSq.text.includes('lang="sq"'), "storefront should default to Albanian");
+  assert.ok(storeSq.text.includes("Mirë se vini në"), "storefront is missing Albanian copy");
+  const storeEn = await http("GET", "/b/studio-belle", { lang: "en" });
+  assert.ok(storeEn.text.includes("Welcome to"), "storefront should switch to English");
+
+  const loginSq = await http("GET", "/admin/login", { lang: null });
+  assert.ok(loginSq.text.includes("Mirë se vini përsëri"), "admin login should default to Albanian");
+  const loginEn = await http("GET", "/admin/login", { lang: "en" });
+  assert.ok(loginEn.text.includes("Welcome back"), "admin login should switch to English");
 });
 
 await test("Unknown business slug returns 404", async () => {

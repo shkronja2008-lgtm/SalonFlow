@@ -19,7 +19,7 @@ import {
 } from "@/components/icons";
 import {
   addDaysISO,
-  CALENDAR_WEEKDAYS,
+  calendarWeekdays,
   dayOfWeekISO,
   formatDateLong,
   formatDateMedium,
@@ -29,7 +29,8 @@ import {
   formatDateShort,
   monthMatrix,
 } from "@/lib/format";
-import { STATUS_LABELS, type Booking, type BookingStatus } from "@/lib/types";
+import { useLang, useT } from "@/components/LangProvider";
+import type { Booking, BookingStatus } from "@/lib/types";
 
 export type AppointmentsView = "day" | "week" | "month";
 export type StatusFilter = BookingStatus | "all";
@@ -66,10 +67,9 @@ const STATUS_DOT: Record<BookingStatus, string> = {
 
 const STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 
-function monthShort(iso: string): string {
-  return formatDateShort(iso).split(" ")[1] ?? "";
+function monthShort(iso: string, lang: Parameters<typeof formatDateShort>[1]): string {
+  return formatDateShort(iso, lang).split(" ")[1] ?? "";
 }
-
 export function AppointmentsClient({
   business,
   today,
@@ -85,6 +85,20 @@ export function AppointmentsClient({
   existingServiceIds,
   highlightId,
 }: AppointmentsClientProps) {
+  const t = useT();
+  const lang = useLang();
+  const statusLabels: Record<BookingStatus, string> = {
+    pending: t("Në pritje", "Pending"),
+    confirmed: t("Konfirmuar", "Confirmed"),
+    completed: t("Përfunduar", "Completed"),
+    cancelled: t("Anuluar", "Cancelled"),
+  };
+  const viewLabels: Record<AppointmentsView, string> = {
+    day: t("Ditë", "Day"),
+    week: t("Javë", "Week"),
+    month: t("Muaj", "Month"),
+  };
+  const weekdayLabels: readonly string[] = calendarWeekdays(lang);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [selectedId, setSelectedId] = useState<number | null>(highlightId);
@@ -124,10 +138,10 @@ export function AppointmentsClient({
 
   const rangeLabel =
     view === "day"
-      ? formatDateLong(date)
+      ? formatDateLong(date, lang)
       : view === "week"
-        ? `${formatDateMedium(from)} – ${formatDateMedium(to)}`
-        : formatMonthYear(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1);
+        ? `${formatDateMedium(from, lang)} – ${formatDateMedium(to, lang)}`
+        : formatMonthYear(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, lang);
 
   const handleChanged = (message: string) => {
     setSelectedId(null);
@@ -157,17 +171,29 @@ export function AppointmentsClient({
   const emptyState = (
     <EmptyState
       icon={<IconCalendar className="h-5 w-5" />}
-      title={hasFilters ? "No appointments match these filters" : view === "day" ? "No appointments on this day" : "No appointments in this period"}
+      title={
+        hasFilters
+          ? t("Asnjë takim nuk përputhet me këto filtra", "No appointments match these filters")
+          : view === "day"
+            ? t("Asnjë takim në këtë ditë", "No appointments on this day")
+            : t("Asnjë takim në këtë periudhë", "No appointments in this period")
+      }
       description={
         hasFilters
-          ? "Try a different status or specialist, or clear the filters to see everything."
-          : "Bookings made through your website will appear here automatically."
+          ? t(
+              "Provoni një status ose specialist tjetër, ose pastroni filtrat për të parë gjithçka.",
+              "Try a different status or specialist, or clear the filters to see everything.",
+            )
+          : t(
+              "Rezervimet e bëra përmes faqes tuaj do të shfaqen këtu automatikisht.",
+              "Bookings made through your website will appear here automatically.",
+            )
       }
       action={
         <div className="flex flex-wrap justify-center gap-2">
           {hasFilters ? (
             <button type="button" className="admin-btn admin-btn-secondary admin-btn-sm" onClick={clearFilters}>
-              Clear filters
+              {t("Pastro filtrat", "Clear filters")}
             </button>
           ) : null}
           {view !== "day" || date !== today ? (
@@ -176,7 +202,7 @@ export function AppointmentsClient({
               className="admin-btn admin-btn-secondary admin-btn-sm"
               onClick={() => navigate({ view: "day", date: today })}
             >
-              Go to today
+              {t("Shko te sot", "Go to today")}
             </button>
           ) : null}
         </div>
@@ -187,11 +213,15 @@ export function AppointmentsClient({
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow="Appointments"
-        title="Calendar"
-        description={`${bookings.length} ${bookings.length === 1 ? "appointment" : "appointments"}${
-          hasFilters ? ` shown of ${totalInRange} in this period` : " in this period"
-        } · times shown in ${business.timezone}.`}
+        eyebrow={t("Takimet", "Appointments")}
+        title={t("Kalendari", "Calendar")}
+        description={`${bookings.length} ${
+          bookings.length === 1 ? t("takim", "appointment") : t("takime", "appointments")
+        }${
+          hasFilters
+            ? t(` të shfaqura nga ${totalInRange} në këtë periudhë`, ` shown of ${totalInRange} in this period`)
+            : t(" në këtë periudhë", " in this period")
+        } · ${t("oraret shfaqen në", "times shown in")} ${business.timezone}.`}
       />
 
       {notice ? <Alert tone="success">{notice}</Alert> : null}
@@ -204,18 +234,18 @@ export function AppointmentsClient({
                 type="button"
                 onClick={() => shiftDate(-1)}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-cream text-ink hover:bg-sand"
-                aria-label={`Previous ${view}`}
+                aria-label={`${t("I mëparshmi", "Previous")} ${viewLabels[view]}`}
               >
                 <IconChevronLeft className="h-4 w-4" />
               </button>
               <button type="button" onClick={() => navigate({ date: today })} className="admin-btn admin-btn-secondary admin-btn-sm shrink-0">
-                Today
+                {t("Sot", "Today")}
               </button>
               <button
                 type="button"
                 onClick={() => shiftDate(1)}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-cream text-ink hover:bg-sand"
-                aria-label={`Next ${view}`}
+                aria-label={`${t("I tjetri", "Next")} ${viewLabels[view]}`}
               >
                 <IconChevronRight className="h-4 w-4" />
               </button>
@@ -225,7 +255,7 @@ export function AppointmentsClient({
             </div>
 
             <div className="flex items-center justify-between gap-2 sm:justify-start lg:justify-end">
-              <div className="inline-flex rounded-xl border border-line-strong bg-linen p-1" role="group" aria-label="Calendar view">
+              <div className="inline-flex rounded-xl border border-line-strong bg-linen p-1" role="group" aria-label={t("Pamja e kalendarit", "Calendar view")}>
                 {(["day", "week", "month"] as const).map((option) => (
                   <button
                     key={option}
@@ -236,7 +266,7 @@ export function AppointmentsClient({
                       view === option ? "bg-espresso text-cream" : "text-ink-soft hover:text-ink"
                     }`}
                   >
-                    {option}
+                    {viewLabels[option]}
                   </button>
                 ))}
               </div>
@@ -247,17 +277,17 @@ export function AppointmentsClient({
                   startTransition(() => router.refresh());
                 }}
                 className="admin-btn admin-btn-secondary admin-btn-sm"
-                title="Reload appointments"
+                title={t("Ringarko takimet", "Reload appointments")}
               >
                 {isPending ? <Spinner className="h-3.5 w-3.5" /> : <IconRepeat className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">Refresh</span>
+                <span className="hidden sm:inline">{t("Rifresko", "Refresh")}</span>
               </button>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="sr-only" htmlFor="filter-status">
-              Filter by status
+              {t("Filtro sipas statusit", "Filter by status")}
             </label>
             <select
               id="filter-status"
@@ -265,15 +295,15 @@ export function AppointmentsClient({
               onChange={(event) => navigate({ status: event.target.value as StatusFilter })}
               className="admin-input !w-auto !py-1.5 !text-xs"
             >
-              <option value="all">All statuses</option>
+              <option value="all">{t("Të gjitha statuset", "All statuses")}</option>
               {STATUSES.map((item) => (
                 <option key={item} value={item}>
-                  {STATUS_LABELS[item]}
+                  {statusLabels[item]}
                 </option>
               ))}
             </select>
             <label className="sr-only" htmlFor="filter-staff">
-              Filter by specialist
+              {t("Filtro sipas specialistit", "Filter by specialist")}
             </label>
             <select
               id="filter-staff"
@@ -283,24 +313,24 @@ export function AppointmentsClient({
               }
               className="admin-input !w-auto !py-1.5 !text-xs"
             >
-              <option value="all">All specialists</option>
+              <option value="all">{t("Të gjithë specialistët", "All specialists")}</option>
               {staff.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.name}
-                  {member.isActive ? "" : " (inactive)"}
+                  {member.isActive ? "" : ` (${t("joaktiv", "inactive")})`}
                 </option>
               ))}
             </select>
             {hasFilters ? (
               <button type="button" onClick={clearFilters} className="admin-btn admin-btn-ghost admin-btn-sm">
-                Clear filters
+                {t("Pastro filtrat", "Clear filters")}
               </button>
             ) : null}
             <div className="ml-auto hidden items-center gap-3 text-[0.68rem] font-semibold text-taupe sm:flex">
               {STATUSES.map((item) => (
                 <span key={item} className="inline-flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full ${STATUS_DOT[item]}`} />
-                  {STATUS_LABELS[item]}
+                  {statusLabels[item]}
                 </span>
               ))}
             </div>
@@ -323,20 +353,20 @@ export function AppointmentsClient({
                 <div className="flex w-36 shrink-0 items-baseline gap-2 sm:block">
                   <p className="font-serif text-2xl leading-none font-semibold text-ink">{booking.startTime}</p>
                   <p className="mt-1 text-[0.7rem] text-taupe">
-                    to {booking.endTime} · {formatDuration(booking.durationMinutes)}
+                    {t("deri", "to")} {booking.endTime} · {formatDuration(booking.durationMinutes, lang)}
                   </p>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-ink">{booking.serviceName}</p>
                   <p className="mt-0.5 truncate text-xs text-taupe">
-                    {booking.customerName} · {booking.customerPhone} · {booking.staffName || "First available"}
+                    {booking.customerName} · {booking.customerPhone} · {booking.staffName || t("I pari i lirë", "First available")}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:w-52 sm:justify-end">
                   {booking.isDemo ? <DemoBadge /> : null}
                   <StatusBadge status={booking.status} />
                   <span className="ml-1 hidden text-sm font-bold text-ink sm:inline">
-                    {formatMoney(booking.priceCents, business.currency)}
+                    {formatMoney(booking.priceCents, business.currency, lang)}
                   </span>
                 </div>
               </button>
@@ -355,10 +385,10 @@ export function AppointmentsClient({
                         type="button"
                         onClick={() => navigate({ view: "day", date: day })}
                         className="group flex w-full items-center justify-between gap-1 text-left"
-                        title="Open day view"
+                        title={t("Hap pamjen ditore", "Open day view")}
                       >
                         <span className="text-[0.66rem] font-bold tracking-[0.1em] text-taupe uppercase">
-                          {CALENDAR_WEEKDAYS[(dayOfWeekISO(day) + 6) % 7]}
+                          {weekdayLabels[(dayOfWeekISO(day) + 6) % 7]}
                         </span>
                         <span
                           className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 font-serif text-lg leading-none font-semibold transition-colors ${
@@ -368,7 +398,7 @@ export function AppointmentsClient({
                           {Number(day.slice(8, 10))}
                         </span>
                       </button>
-                      <p className="text-[0.66rem] text-taupe">{monthShort(day)}</p>
+                      <p className="text-[0.66rem] text-taupe">{monthShort(day, lang)}</p>
                     </div>
                     <div className="space-y-1.5 p-1.5">
                       {dayBookings.length === 0 ? (
@@ -387,7 +417,7 @@ export function AppointmentsClient({
                             </p>
                             <p className="mt-0.5 truncate text-[0.72rem] font-semibold text-ink">{booking.serviceName}</p>
                             <p className="truncate text-[0.66rem] text-ink-soft/80">
-                              {booking.customerName} · {booking.staffName || "Any"}
+                              {booking.customerName} · {booking.staffName || t("Kushdo", "Any")}
                             </p>
                           </button>
                         ))
@@ -402,7 +432,7 @@ export function AppointmentsClient({
           <div className="overflow-x-auto">
             <div className="min-w-[54rem]">
               <div className="grid grid-cols-7 border-b border-line bg-linen">
-                {CALENDAR_WEEKDAYS.map((label) => (
+                {weekdayLabels.map((label) => (
                   <div
                     key={label}
                     className="px-2.5 py-2 text-[0.66rem] font-bold tracking-[0.1em] text-taupe uppercase"
@@ -434,7 +464,7 @@ export function AppointmentsClient({
                                 ? "text-ink hover:bg-sand"
                                 : "text-taupe hover:bg-sand"
                           }`}
-                          title={`Open ${formatDateMedium(day)}`}
+                          title={t(`Hap ${formatDateMedium(day, lang)}`, `Open ${formatDateMedium(day, lang)}`)}
                         >
                           {Number(day.slice(8, 10))}
                         </button>
@@ -459,7 +489,7 @@ export function AppointmentsClient({
                               onClick={() => navigate({ view: "day", date: day })}
                               className="w-full px-1.5 text-left text-[0.66rem] font-bold text-espresso hover:underline"
                             >
-                              +{extra} more
+                              +{extra} {t("të tjera", "more")}
                             </button>
                           ) : null}
                         </div>
@@ -474,8 +504,10 @@ export function AppointmentsClient({
       </section>
 
       <p className="text-xs leading-relaxed text-taupe">
-        Click any appointment to see full details, confirm or reject pending requests, reschedule, complete or cancel.
-        Customers can also cancel or request a new time from their private booking link.
+        {t(
+          "Klikoni çdo takim për të parë detajet e plota, për të konfirmuar ose refuzuar kërkesat në pritje, për të riplanifikuar, përfunduar ose anuluar. Klientët gjithashtu mund të anulojnë ose të kërkojnë një orar të ri nga lidhja e tyre private e rezervimit.",
+          "Click any appointment to see full details, confirm or reject pending requests, reschedule, complete or cancel. Customers can also cancel or request a new time from their private booking link.",
+        )}
       </p>
 
       {selected ? (

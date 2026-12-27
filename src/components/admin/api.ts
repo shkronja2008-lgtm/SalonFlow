@@ -1,5 +1,13 @@
 "use client";
 
+import { LANG_COOKIE, normalizeLang, translator, type Translate } from "@/lib/i18n";
+
+function clientT(): Translate {
+  if (typeof document === "undefined") return translator("sq");
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${LANG_COOKIE}=([^;]+)`));
+  return translator(normalizeLang(match ? decodeURIComponent(match[1]) : null));
+}
+
 export interface ApiErrorShape {
   status: number;
   code?: string;
@@ -16,6 +24,7 @@ interface RequestOptions {
 }
 
 export async function adminApi<T = Record<string, unknown>>(url: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
+  const t = clientT();
   try {
     const init: RequestInit = { method: options.method ?? (options.body !== undefined || options.formData ? "POST" : "GET"), cache: "no-store" };
     if (options.formData) {
@@ -35,7 +44,7 @@ export async function adminApi<T = Record<string, unknown>>(url: string, options
       window.location.replace(`/admin/login?redirect=${encodeURIComponent(target)}`);
       return {
         ok: false,
-        error: { status: 401, code: "UNAUTHORIZED", message: "Your session has expired. Please sign in again." },
+        error: { status: 401, code: "UNAUTHORIZED", message: t("Seanca juaj ka skaduar. Ju lutemi hyni përsëri.", "Your session has expired. Please sign in again.") },
       };
     }
 
@@ -46,7 +55,7 @@ export async function adminApi<T = Record<string, unknown>>(url: string, options
         error: {
           status: response.status,
           code: raw.code,
-          message: raw.message ?? "Something went wrong. Please try again.",
+          message: raw.message ?? t("Diçka shkoi keq. Ju lutemi provoni përsëri.", "Something went wrong. Please try again."),
           fieldErrors: raw.fieldErrors,
         },
       };
@@ -56,7 +65,11 @@ export async function adminApi<T = Record<string, unknown>>(url: string, options
   } catch {
     return {
       ok: false,
-      error: { status: 0, code: "NETWORK", message: "Could not reach the server. Check your connection and try again." },
+      error: {
+        status: 0,
+        code: "NETWORK",
+        message: t("Nuk arritëm të lidhemi me serverin. Kontrolloni lidhjen dhe provoni përsëri.", "Could not reach the server. Check your connection and try again."),
+      },
     };
   }
 }

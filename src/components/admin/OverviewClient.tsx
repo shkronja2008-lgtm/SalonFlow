@@ -33,7 +33,8 @@ import {
   phoneHref,
 } from "@/lib/format";
 import type { DashboardSummary } from "@/lib/bookings";
-import { STATUS_LABELS, type Booking } from "@/lib/types";
+import { useLang, useT } from "@/components/LangProvider";
+import type { Booking, BookingStatus } from "@/lib/types";
 
 interface OverviewClientProps {
   business: {
@@ -48,6 +49,14 @@ interface OverviewClientProps {
 }
 
 export function OverviewClient({ business, summary }: OverviewClientProps) {
+  const t = useT();
+  const lang = useLang();
+  const statusLabels: Record<BookingStatus, string> = {
+    pending: t("Në pritje", "Pending"),
+    confirmed: t("Konfirmuar", "Confirmed"),
+    completed: t("Përfunduar", "Completed"),
+    cancelled: t("Anuluar", "Cancelled"),
+  };
   const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -81,30 +90,32 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
 
   const stats = [
     {
-      label: "Today",
+      label: t("Sot", "Today"),
       value: summary.todaysAppointments.length,
-      hint: formatDateLong(summary.today),
+      hint: formatDateLong(summary.today, lang),
       icon: IconCalendar,
       tone: "bg-espresso text-cream",
     },
     {
-      label: "Next 7 days",
+      label: t("7 ditët e ardhshme", "Next 7 days"),
       value: summary.weekCount,
-      hint: "Confirmed & pending appointments",
+      hint: t("Takime të konfirmuara dhe në pritje", "Confirmed & pending appointments"),
       icon: IconClock,
       tone: "bg-sage-soft text-sage",
     },
     {
-      label: "Awaiting confirmation",
+      label: t("Në pritje të konfirmimit", "Awaiting confirmation"),
       value: summary.pendingCount,
-      hint: `${summary.openRequests.length} reschedule ${summary.openRequests.length === 1 ? "request" : "requests"}`,
+      hint: `${summary.openRequests.length} ${
+        summary.openRequests.length === 1 ? t("kërkesë riplanifikimi", "reschedule request") : t("kërkesa riplanifikimi", "reschedule requests")
+      }`,
       icon: IconAlert,
       tone: "bg-amber-soft text-amber",
     },
     {
-      label: "All-time appointments",
+      label: t("Të gjitha takimet", "All-time appointments"),
       value: summary.totalBookings,
-      hint: `${summary.completedCount} completed · ${summary.cancelledCount} cancelled`,
+      hint: `${summary.completedCount} ${t("përfunduar", "completed")} · ${summary.cancelledCount} ${t("anuluar", "cancelled")}`,
       icon: IconScissors,
       tone: "bg-info-soft text-info",
     },
@@ -113,16 +124,19 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        eyebrow="Overview"
-        title={`Welcome back to ${business.name}`}
-        description={`Today is ${formatDateLong(summary.today)} (${business.timezone}). Here is what needs your attention.`}
+        eyebrow={t("Përmbledhje", "Overview")}
+        title={t(`Mirë se vini përsëri te ${business.name}`, `Welcome back to ${business.name}`)}
+        description={t(
+          `Sot është ${formatDateLong(summary.today, lang)} (${business.timezone}). Ja çfarë kërkon vëmendjen tuaj.`,
+          `Today is ${formatDateLong(summary.today, lang)} (${business.timezone}). Here is what needs your attention.`,
+        )}
         actions={
           <>
             <Link href="/admin/appointments" className="admin-btn admin-btn-primary">
-              <IconCalendar className="h-4 w-4" /> Open calendar
+              <IconCalendar className="h-4 w-4" /> {t("Hap kalendarin", "Open calendar")}
             </Link>
             <a href={`/b/${business.slug}/book`} target="_blank" rel="noreferrer" className="admin-btn admin-btn-secondary">
-              Public booking page <IconArrowRight className="h-3.5 w-3.5" />
+              {t("Faqja publike e rezervimit", "Public booking page")} <IconArrowRight className="h-3.5 w-3.5" />
             </a>
           </>
         }
@@ -130,8 +144,15 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
 
       {!business.autoConfirm ? (
         <Alert tone="info">
-          Manual confirmation is on: new online bookings arrive as <strong>Pending</strong> until you confirm or reject
-          them here.
+          {t(
+            "Konfirmimi manual është aktiv: rezervimet e reja online vijnë si",
+            "Manual confirmation is on: new online bookings arrive as",
+          )}{" "}
+          <strong>{t("Në pritje", "Pending")}</strong>{" "}
+          {t(
+            "derisa t’i konfirmoni ose refuzoni këtu.",
+            "until you confirm or reject them here.",
+          )}
         </Alert>
       ) : null}
 
@@ -158,8 +179,8 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-soft text-amber">
               <IconRepeat className="h-4 w-4" />
             </span>
-            <h2 className="font-serif text-xl font-semibold text-ink">Reschedule requests</h2>
-            <span className="admin-badge status-pending">{summary.openRequests.length} open</span>
+            <h2 className="font-serif text-xl font-semibold text-ink">{t("Kërkesat për riplanifikim", "Reschedule requests")}</h2>
+            <span className="admin-badge status-pending">{summary.openRequests.length} {t("të hapura", "open")}</span>
           </div>
           <ul className="divide-y divide-line">
             {summary.openRequests.map(({ request, booking }) => {
@@ -173,14 +194,14 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                       {booking.isDemo ? <DemoBadge /> : null}
                     </p>
                     <p className="mt-1 text-sm text-ink-soft">
-                      {booking.serviceName} · currently{" "}
+                      {booking.serviceName} · {t("aktualisht", "currently")}{" "}
                       <span className="font-semibold">
-                        {formatDateMedium(booking.date)} at {booking.startTime}
+                        {formatDateMedium(booking.date, lang)} {t("në orën", "at")} {booking.startTime}
                       </span>
                     </p>
                     <p className="mt-1 text-sm font-semibold text-amber">
-                      Requested: {formatDateMedium(request.requestedDate)} at {request.requestedTime}
-                      {request.requestedStaffName ? ` with ${request.requestedStaffName}` : ""}
+                      {t("Kërkuar", "Requested")}: {formatDateMedium(request.requestedDate, lang)} {t("në orën", "at")} {request.requestedTime}
+                      {request.requestedStaffName ? ` ${t("me", "with")} ${request.requestedStaffName}` : ""}
                     </p>
                     {request.message ? (
                       <p className="mt-1.5 rounded-lg bg-linen px-3 py-2 text-xs leading-relaxed text-ink-soft">
@@ -198,11 +219,14 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                           `req-${request.id}`,
                           `/api/admin/reschedule-requests/${request.id}`,
                           { method: "POST", body: { action: "approve" } },
-                          `Moved ${booking.reference} to ${formatDateMedium(request.requestedDate)} at ${request.requestedTime}.`,
+                          t(
+                            `${booking.reference} u zhvendos te ${formatDateMedium(request.requestedDate, lang)} në orën ${request.requestedTime}.`,
+                            `Moved ${booking.reference} to ${formatDateMedium(request.requestedDate, lang)} at ${request.requestedTime}.`,
+                          ),
                         )
                       }
                     >
-                      {busy ? <Spinner className="h-3.5 w-3.5" /> : <IconCheck className="h-3.5 w-3.5" />} Approve
+                      {busy ? <Spinner className="h-3.5 w-3.5" /> : <IconCheck className="h-3.5 w-3.5" />} {t("Mirato", "Approve")}
                     </button>
                     <button
                       type="button"
@@ -213,17 +237,20 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                           `req-${request.id}`,
                           `/api/admin/reschedule-requests/${request.id}`,
                           { method: "POST", body: { action: "decline" } },
-                          `Declined the reschedule request for ${booking.reference}. The original time is unchanged.`,
+                          t(
+                            `Kërkesa për riplanifikim për ${booking.reference} u refuzua. Orari origjinal mbetet i pandryshuar.`,
+                            `Declined the reschedule request for ${booking.reference}. The original time is unchanged.`,
+                          ),
                         )
                       }
                     >
-                      <IconX className="h-3.5 w-3.5" /> Decline
+                      <IconX className="h-3.5 w-3.5" /> {t("Refuzo", "Decline")}
                     </button>
                     <Link
                       href={`/admin/appointments?view=day&date=${booking.date}&highlight=${booking.id}`}
                       className="admin-btn admin-btn-ghost admin-btn-sm"
                     >
-                      View
+                      {t("Shiko", "View")}
                     </Link>
                   </div>
                 </li>
@@ -241,17 +268,20 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sand text-espresso">
                   <IconCalendar className="h-4 w-4" />
                 </span>
-                <h2 className="font-serif text-xl font-semibold text-ink">Today’s schedule</h2>
+                <h2 className="font-serif text-xl font-semibold text-ink">{t("Orari i sotëm", "Today’s schedule")}</h2>
               </div>
               <Link href="/admin/appointments" className="text-xs font-bold text-espresso hover:underline">
-                Open calendar →
+                {t("Hap kalendarin →", "Open calendar →")}
               </Link>
             </div>
             {summary.todaysAppointments.length === 0 ? (
               <EmptyState
                 icon={<IconCalendar className="h-5 w-5" />}
-                title="Nothing booked today"
-                description="Enjoy the quiet — or share your booking link to fill the chair."
+                title={t("Asnjë rezervim për sot", "Nothing booked today")}
+                description={t(
+                  "Shijoni qetësinë — ose shpërndani lidhjen e rezervimit për të mbushur karrigen.",
+                  "Enjoy the quiet — or share your booking link to fill the chair.",
+                )}
               />
             ) : (
               <ul className="divide-y divide-line">
@@ -260,13 +290,13 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                     <div className="w-28 shrink-0">
                       <p className="text-sm font-bold text-ink">{booking.startTime}</p>
                       <p className="text-[0.7rem] text-taupe">
-                        {booking.endTime} · {formatDuration(booking.durationMinutes)}
+                        {booking.endTime} · {formatDuration(booking.durationMinutes, lang)}
                       </p>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-ink">{booking.serviceName}</p>
                       <p className="truncate text-xs text-taupe">
-                        {booking.customerName} · {booking.staffName || "Any specialist"}
+                        {booking.customerName} · {booking.staffName || t("Çdo specialist", "Any specialist")}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -284,42 +314,45 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sand text-espresso">
                 <IconClock className="h-4 w-4" />
               </span>
-              <h2 className="font-serif text-xl font-semibold text-ink">Upcoming appointments</h2>
+              <h2 className="font-serif text-xl font-semibold text-ink">{t("Takimet e ardhshme", "Upcoming appointments")}</h2>
             </div>
             {summary.upcomingAppointments.length === 0 ? (
               <EmptyState
                 icon={<IconClock className="h-5 w-5" />}
-                title="No upcoming appointments"
-                description="New online bookings will appear here automatically."
+                title={t("Nuk ka takime të ardhshme", "No upcoming appointments")}
+                description={t(
+                  "Rezervimet e reja online do të shfaqen këtu automatikisht.",
+                  "New online bookings will appear here automatically.",
+                )}
               />
             ) : (
               <div className="overflow-x-auto">
                 <table className="admin-table w-full min-w-[34rem]">
                   <thead>
                     <tr>
-                      <th>When</th>
-                      <th>Service</th>
-                      <th>Customer</th>
-                      <th>Specialist</th>
-                      <th>Status</th>
+                      <th>{t("Kur", "When")}</th>
+                      <th>{t("Shërbimi", "Service")}</th>
+                      <th>{t("Klienti", "Customer")}</th>
+                      <th>{t("Specialisti", "Specialist")}</th>
+                      <th>{t("Statusi", "Status")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {summary.upcomingAppointments.map((booking) => (
                       <tr key={booking.id}>
                         <td className="whitespace-nowrap">
-                          <p className="font-bold text-ink">{formatDateMedium(booking.date)}</p>
+                          <p className="font-bold text-ink">{formatDateMedium(booking.date, lang)}</p>
                           <p className="text-xs text-taupe">{booking.startTime}</p>
                         </td>
                         <td>
                           <p className="font-semibold text-ink">{booking.serviceName}</p>
-                          <p className="text-xs text-taupe">{formatMoney(booking.priceCents, business.currency)}</p>
+                          <p className="text-xs text-taupe">{formatMoney(booking.priceCents, business.currency, lang)}</p>
                         </td>
                         <td>
                           <p className="font-semibold text-ink">{booking.customerName}</p>
                           <p className="text-xs text-taupe">{booking.customerPhone}</p>
                         </td>
-                        <td className="whitespace-nowrap text-ink-soft">{booking.staffName || "Any"}</td>
+                        <td className="whitespace-nowrap text-ink-soft">{booking.staffName || t("Kushdo", "Any")}</td>
                         <td>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {booking.isDemo ? <DemoBadge /> : null}
@@ -341,13 +374,16 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-soft text-amber">
                 <IconAlert className="h-4 w-4" />
               </span>
-              <h2 className="font-serif text-xl font-semibold text-ink">Needs confirmation</h2>
+              <h2 className="font-serif text-xl font-semibold text-ink">{t("Kërkojnë konfirmim", "Needs confirmation")}</h2>
             </div>
             {pendingAppointments.length === 0 ? (
               <EmptyState
                 icon={<IconCheck className="h-5 w-5" />}
-                title="All caught up"
-                description="No pending appointments are waiting for a decision."
+                title={t("Gjithçka në rregull", "All caught up")}
+                description={t(
+                  "Asnjë takim në pritje nuk pret vendim.",
+                  "No pending appointments are waiting for a decision.",
+                )}
               />
             ) : (
               <ul className="divide-y divide-line">
@@ -359,14 +395,14 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold text-ink">{booking.customerName}</p>
                           <p className="mt-0.5 truncate text-xs text-taupe">
-                            {booking.serviceName} · {booking.staffName || "Any specialist"}
+                            {booking.serviceName} · {booking.staffName || t("Çdo specialist", "Any specialist")}
                           </p>
                         </div>
                         <StatusBadge status={booking.status} />
                       </div>
                       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-soft">
                         <span>
-                          {formatDateMedium(booking.date)} at {booking.startTime}
+                          {formatDateMedium(booking.date, lang)} {t("në orën", "at")} {booking.startTime}
                         </span>
                         <span className="font-mono text-[0.68rem] font-medium text-taupe">{booking.reference}</span>
                         {booking.isDemo ? <DemoBadge /> : null}
@@ -381,11 +417,14 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                               `booking-${booking.id}`,
                               `/api/admin/bookings/${booking.id}`,
                               { method: "PATCH", body: { action: "confirm" } },
-                              `Confirmed ${booking.customerName} on ${formatDateMedium(booking.date)} at ${booking.startTime}.`,
+                              t(
+                                `${booking.customerName} u konfirmua më ${formatDateMedium(booking.date, lang)} në orën ${booking.startTime}.`,
+                                `Confirmed ${booking.customerName} on ${formatDateMedium(booking.date, lang)} at ${booking.startTime}.`,
+                              ),
                             )
                           }
                         >
-                          {busy ? <Spinner className="h-3.5 w-3.5" /> : <IconCheck className="h-3.5 w-3.5" />} Confirm
+                          {busy ? <Spinner className="h-3.5 w-3.5" /> : <IconCheck className="h-3.5 w-3.5" />} {t("Konfirmo", "Confirm")}
                         </button>
                         <button
                           type="button"
@@ -396,11 +435,14 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                               `booking-${booking.id}`,
                               `/api/admin/bookings/${booking.id}`,
                               { method: "PATCH", body: { action: "reject" } },
-                              `Rejected the request from ${booking.customerName}. The slot was released.`,
+                              t(
+                                `Kërkesa nga ${booking.customerName} u refuzua. Orari u lirua.`,
+                                `Rejected the request from ${booking.customerName}. The slot was released.`,
+                              ),
                             )
                           }
                         >
-                          <IconX className="h-3.5 w-3.5" /> Reject
+                          <IconX className="h-3.5 w-3.5" /> {t("Refuzo", "Reject")}
                         </button>
                       </div>
                     </li>
@@ -415,10 +457,10 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sand text-espresso">
                 <IconUsers className="h-4 w-4" />
               </span>
-              <h2 className="font-serif text-xl font-semibold text-ink">Recent customers</h2>
+              <h2 className="font-serif text-xl font-semibold text-ink">{t("Klientët e fundit", "Recent customers")}</h2>
             </div>
             {summary.recentCustomers.length === 0 ? (
-              <EmptyState icon={<IconUsers className="h-5 w-5" />} title="No customers yet" />
+              <EmptyState icon={<IconUsers className="h-5 w-5" />} title={t("Ende pa klientë", "No customers yet")} />
             ) : (
               <ul className="divide-y divide-line">
                 {summary.recentCustomers.map((customer) => (
@@ -443,8 +485,8 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
                         ) : null}
                       </p>
                       <p className="mt-1 text-[0.7rem] font-semibold text-ink-soft">
-                        {customer.bookingsCount} {customer.bookingsCount === 1 ? "appointment" : "appointments"} · last{" "}
-                        {formatDateMedium(customer.lastDate)} · {STATUS_LABELS[customer.lastStatus]}
+                        {customer.bookingsCount} {customer.bookingsCount === 1 ? t("takim", "appointment") : t("takime", "appointments")} ·{" "}
+                        {t("i fundit", "last")} {formatDateMedium(customer.lastDate, lang)} · {statusLabels[customer.lastStatus]}
                       </p>
                     </div>
                   </li>
@@ -454,19 +496,19 @@ export function OverviewClient({ business, summary }: OverviewClientProps) {
           </section>
 
           <section className="admin-card p-4 sm:p-5">
-            <h2 className="font-serif text-xl font-semibold text-ink">Quick actions</h2>
+            <h2 className="font-serif text-xl font-semibold text-ink">{t("Veprime të shpejta", "Quick actions")}</h2>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Link href="/admin/services" className="admin-btn admin-btn-secondary admin-btn-sm justify-start">
-                <IconScissors className="h-3.5 w-3.5" /> Services
+                <IconScissors className="h-3.5 w-3.5" /> {t("Shërbimet", "Services")}
               </Link>
               <Link href="/admin/staff" className="admin-btn admin-btn-secondary admin-btn-sm justify-start">
-                <IconUsers className="h-3.5 w-3.5" /> Team
+                <IconUsers className="h-3.5 w-3.5" /> {t("Ekipi", "Team")}
               </Link>
               <Link href="/admin/website" className="admin-btn admin-btn-secondary admin-btn-sm justify-start">
-                <IconPalette className="h-3.5 w-3.5" /> Customize website
+                <IconPalette className="h-3.5 w-3.5" /> {t("Personalizo faqen", "Customize website")}
               </Link>
               <Link href="/admin/testimonials" className="admin-btn admin-btn-secondary admin-btn-sm justify-start">
-                <IconCheck className="h-3.5 w-3.5" /> Reviews
+                <IconCheck className="h-3.5 w-3.5" /> {t("Vlerësimet", "Reviews")}
               </Link>
             </div>
           </section>

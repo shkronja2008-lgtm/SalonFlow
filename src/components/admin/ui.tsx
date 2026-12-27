@@ -11,8 +11,8 @@ import {
   IconX,
 } from "@/components/icons";
 import { uploadImageFile } from "@/components/admin/api";
+import { useT } from "@/components/LangProvider";
 import type { BookingStatus } from "@/lib/types";
-import { STATUS_LABELS } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
 // Alert
@@ -58,11 +58,19 @@ export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
 // ---------------------------------------------------------------------------
 
 export function StatusBadge({ status }: { status: BookingStatus }) {
-  return <span className={`admin-badge status-${status}`}>{STATUS_LABELS[status]}</span>;
+  const t = useT();
+  const labels: Record<BookingStatus, string> = {
+    pending: t("Në pritje", "Pending"),
+    confirmed: t("Konfirmuar", "Confirmed"),
+    completed: t("Përfunduar", "Completed"),
+    cancelled: t("Anuluar", "Cancelled"),
+  };
+  return <span className={`admin-badge status-${status}`}>{labels[status]}</span>;
 }
 
-export function DemoBadge({ label = "Demo data" }: { label?: string }) {
-  return <span className="admin-badge demo-badge">{label}</span>;
+export function DemoBadge({ label }: { label?: string }) {
+  const t = useT();
+  return <span className="admin-badge demo-badge">{label ?? t("Të dhëna demo", "Demo data")}</span>;
 }
 
 // ---------------------------------------------------------------------------
@@ -127,6 +135,7 @@ export function Modal({
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
 }) {
+  const t = useT();
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
@@ -162,7 +171,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand"
-            aria-label="Close dialog"
+            aria-label={t("Mbyll dialogun", "Close dialog")}
           >
             <IconX className="h-4.5 w-4.5" />
           </button>
@@ -185,8 +194,8 @@ export function Modal({
 export function ConfirmDialog({
   title,
   message,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   tone = "danger",
   loading = false,
   error = null,
@@ -203,6 +212,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   return (
     <Modal
       title={title}
@@ -211,7 +221,7 @@ export function ConfirmDialog({
       footer={
         <>
           <button type="button" className="admin-btn admin-btn-secondary" onClick={onCancel} disabled={loading}>
-            {cancelLabel}
+            {cancelLabel ?? t("Anulo", "Cancel")}
           </button>
           <button
             type="button"
@@ -220,7 +230,7 @@ export function ConfirmDialog({
             disabled={loading}
           >
             {loading ? <Spinner /> : null}
-            {confirmLabel}
+            {confirmLabel ?? t("Konfirmo", "Confirm")}
           </button>
         </>
       }
@@ -257,6 +267,7 @@ export function ImageUploadField({
   rounded?: string;
   error?: string;
 }) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -265,11 +276,11 @@ export function ImageUploadField({
     if (!file) return;
     setUploadError(null);
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      setUploadError("Choose a JPG, PNG or WebP image.");
+      setUploadError(t("Zgjidhni një imazh JPG, PNG ose WebP.", "Choose a JPG, PNG or WebP image."));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setUploadError("Image must be 4 MB or smaller.");
+      setUploadError(t("Imazhi duhet të jetë 4 MB ose më i vogël.", "Image must be 4 MB or smaller."));
       return;
     }
     setUploading(true);
@@ -288,7 +299,7 @@ export function ImageUploadField({
   return (
     <div>
       <span className="admin-label">
-        {label} {required ? <span className="text-danger">*</span> : <span className="font-medium text-taupe">(optional)</span>}
+        {label} {required ? <span className="text-danger">*</span> : <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>}
       </span>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div
@@ -299,7 +310,7 @@ export function ImageUploadField({
             <img src={value} alt="" className="h-full w-full object-cover" />
           ) : (
             <span className="px-3 text-center text-[0.7rem] font-semibold tracking-wide text-taupe uppercase">
-              No image yet
+              {t("Ende pa imazh", "No image yet")}
             </span>
           )}
           {uploading ? (
@@ -317,7 +328,7 @@ export function ImageUploadField({
               disabled={uploading}
             >
               {uploading ? <Spinner className="h-3.5 w-3.5" /> : <IconUpload className="h-3.5 w-3.5" />}
-              {value ? "Replace image" : "Upload image"}
+              {value ? t("Zëvendëso imazhin", "Replace image") : t("Ngarko imazhin", "Upload image")}
             </button>
             {value ? (
               <button
@@ -329,12 +340,12 @@ export function ImageUploadField({
                 }}
                 disabled={uploading}
               >
-                Remove
+                {t("Hiq", "Remove")}
               </button>
             ) : null}
           </div>
           <p className="text-[0.72rem] leading-relaxed text-taupe">
-            {hint ?? "JPG, PNG or WebP up to 4 MB. Images are stored privately in the platform database."}
+            {hint ?? t("JPG, PNG ose WebP deri në 4 MB. Imazhet ruhen privatisht në bazën e të dhënave të platformës.", "JPG, PNG or WebP up to 4 MB. Images are stored privately in the platform database.")}
           </p>
           <input
             ref={inputRef}
@@ -355,8 +366,9 @@ export function ImageUploadField({
 // ---------------------------------------------------------------------------
 
 export function Stars({ rating, className = "h-3.5 w-3.5" }: { rating: number; className?: string }) {
+  const t = useT();
   return (
-    <span className="inline-flex items-center gap-0.5 text-caramel-deep" aria-label={`${rating} out of 5 stars`}>
+    <span className="inline-flex items-center gap-0.5 text-caramel-deep" aria-label={t(`${rating} nga 5 yje`, `${rating} out of 5 stars`)}>
       {[1, 2, 3, 4, 5].map((value) => (
         <IconStar
           key={value}

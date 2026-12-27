@@ -15,15 +15,17 @@ import {
   IconSparkles,
   IconTrash,
 } from "@/components/icons";
-import { WEEKDAYS, formatDateMedium, formatMoney, isValidISODate, isValidTime, timeToMinutes } from "@/lib/format";
+import { formatDateMedium, formatMoney, isValidISODate, isValidTime, timeToMinutes, weekdaysFor } from "@/lib/format";
+import { useLang, useT } from "@/components/LangProvider";
+import type { Translate } from "@/lib/i18n";
 import type { Business, BusinessHours, ClosedDate } from "@/lib/types";
 
 const TABS = [
-  { id: "brand", label: "Brand & theme", icon: IconPalette },
-  { id: "home", label: "Homepage", icon: IconGlobe },
-  { id: "about", label: "About page", icon: IconSparkles },
-  { id: "contact", label: "Contact & social", icon: IconPhone },
-  { id: "hours", label: "Hours & booking", icon: IconClock },
+  { id: "brand", labelSq: "Brandi & tema", labelEn: "Brand & theme", icon: IconPalette },
+  { id: "home", labelSq: "Ballina", labelEn: "Homepage", icon: IconGlobe },
+  { id: "about", labelSq: "Faqja Rreth nesh", labelEn: "About page", icon: IconSparkles },
+  { id: "contact", labelSq: "Kontakti & rrjetet sociale", labelEn: "Contact & social", icon: IconPhone },
+  { id: "hours", labelSq: "Orari & rezervimet", labelEn: "Hours & booking", icon: IconClock },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -37,20 +39,31 @@ interface ThemeColors {
   themeMuted: string;
 }
 
-const COLOR_FIELDS: { key: keyof ThemeColors; label: string; hint: string }[] = [
-  { key: "themePrimary", label: "Primary", hint: "Buttons, links and highlights" },
-  { key: "themeAccent", label: "Accent", hint: "Small labels and decorative accents" },
-  { key: "themeBackground", label: "Background", hint: "Main page background" },
-  { key: "themeSurface", label: "Surface", hint: "Cards and panels" },
-  { key: "themeText", label: "Text", hint: "Headings and body copy" },
-  { key: "themeMuted", label: "Muted text", hint: "Secondary copy and captions" },
-];
+function colorFields(t: Translate): { key: keyof ThemeColors; label: string; hint: string }[] {
+  return [
+    { key: "themePrimary", label: t("Primare", "Primary"), hint: t("Butonat, lidhjet dhe theksimet", "Buttons, links and highlights") },
+    { key: "themeAccent", label: t("Theksuese", "Accent"), hint: t("Etiketa të vogla dhe thekse dekorative", "Small labels and decorative accents") },
+    { key: "themeBackground", label: t("Sfondi", "Background"), hint: t("Sfondi kryesor i faqes", "Main page background") },
+    { key: "themeSurface", label: t("Sipërfaqja", "Surface"), hint: t("Kartat dhe panelet", "Cards and panels") },
+    { key: "themeText", label: t("Teksti", "Text"), hint: t("Titujt dhe teksti kryesor", "Headings and body copy") },
+    { key: "themeMuted", label: t("Teksti i zbehtë", "Muted text"), hint: t("Teksti dytësor dhe shënimet", "Secondary copy and captions") },
+  ];
+}
 
-const THEME_PRESETS: { id: string; name: string; description: string; colors: ThemeColors }[] = [
+const THEME_PRESETS: {
+  id: string;
+  nameSq: string;
+  nameEn: string;
+  descriptionSq: string;
+  descriptionEn: string;
+  colors: ThemeColors;
+}[] = [
   {
     id: "warm-beige",
-    name: "Warm beige",
-    description: "Soft brown & cream — Studio Belle default",
+    nameSq: "Bezhë e ngrohtë",
+    nameEn: "Warm beige",
+    descriptionSq: "Kafe e butë & krem — parazgjedhja e Studio Belle",
+    descriptionEn: "Soft brown & cream — Studio Belle default",
     colors: {
       themePrimary: "#5b4636",
       themeAccent: "#c39a6b",
@@ -62,8 +75,10 @@ const THEME_PRESETS: { id: string; name: string; description: string; colors: Th
   },
   {
     id: "olive-garden",
-    name: "Olive garden",
-    description: "Calm olive & sand — Lumière default",
+    nameSq: "Kopsht ulliri",
+    nameEn: "Olive garden",
+    descriptionSq: "Ulliri i qetë & rëra — parazgjedhja e Lumière",
+    descriptionEn: "Calm olive & sand — Lumière default",
     colors: {
       themePrimary: "#3f4a3c",
       themeAccent: "#b88d5f",
@@ -75,8 +90,10 @@ const THEME_PRESETS: { id: string; name: string; description: string; colors: Th
   },
   {
     id: "blush-rose",
-    name: "Blush rose",
-    description: "Dusty rose & soft cream for beauty studios",
+    nameSq: "Trëndafil i butë",
+    nameEn: "Blush rose",
+    descriptionSq: "Trëndafil i pluhurosur & krem i lehtë për studio bukurie",
+    descriptionEn: "Dusty rose & soft cream for beauty studios",
     colors: {
       themePrimary: "#7a4452",
       themeAccent: "#d5a3a8",
@@ -88,8 +105,10 @@ const THEME_PRESETS: { id: string; name: string; description: string; colors: Th
   },
   {
     id: "terracotta",
-    name: "Terracotta",
-    description: "Earthy clay & sun-baked neutrals",
+    nameSq: "Terrakotë",
+    nameEn: "Terracotta",
+    descriptionSq: "Argjilë e tokës & neutralë të ngrohur nga dielli",
+    descriptionEn: "Earthy clay & sun-baked neutrals",
     colors: {
       themePrimary: "#8a4a32",
       themeAccent: "#dc9a6c",
@@ -101,8 +120,10 @@ const THEME_PRESETS: { id: string; name: string; description: string; colors: Th
   },
   {
     id: "midnight-gold",
-    name: "Midnight gold",
-    description: "Charcoal & brushed gold, clean and modern",
+    nameSq: "Mesnatë & ar",
+    nameEn: "Midnight gold",
+    descriptionSq: "Qymyr & ar i fërkuar, i pastër dhe modern",
+    descriptionEn: "Charcoal & brushed gold, clean and modern",
     colors: {
       themePrimary: "#23262f",
       themeAccent: "#c8a96a",
@@ -114,8 +135,10 @@ const THEME_PRESETS: { id: string; name: string; description: string; colors: Th
   },
   {
     id: "ocean-calm",
-    name: "Ocean calm",
-    description: "Deep teal & misty blue for a fresh feel",
+    nameSq: "Oqean i qetë",
+    nameEn: "Ocean calm",
+    descriptionSq: "Teal i thellë & blu e mjegullt për një ndjenjë të freskët",
+    descriptionEn: "Deep teal & misty blue for a fresh feel",
     colors: {
       themePrimary: "#2f4f63",
       themeAccent: "#7fb0b8",
@@ -171,14 +194,18 @@ export function WebsiteClient({
   hours: BusinessHours[];
   closedDates: ClosedDate[];
 }) {
+  const t = useT();
   const [tab, setTab] = useState<TabId>("brand");
 
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow="Website"
-        title="Customize your website"
-        description="Branding, homepage story, contact details, opening hours and booking rules — all without code. Changes go live on your public website as soon as you save."
+        eyebrow={t("Faqja", "Website")}
+        title={t("Personalizoni faqen tuaj", "Customize your website")}
+        description={t(
+          "Brandingu, historia e ballinës, të dhënat e kontaktit, orari i punës dhe rregullat e rezervimit — të gjitha pa kod. Ndryshimet dalin menjëherë në faqen tuaj publike sapo t'i ruani.",
+          "Branding, homepage story, contact details, opening hours and booking rules — all without code. Changes go live on your public website as soon as you save.",
+        )}
         actions={
           <a
             href={`/b/${business.slug}`}
@@ -186,21 +213,23 @@ export function WebsiteClient({
             rel="noreferrer"
             className="admin-btn admin-btn-secondary"
           >
-            <IconExternalLink className="h-4 w-4" /> View website
+            <IconExternalLink className="h-4 w-4" /> {t("Shiko faqen", "View website")}
           </a>
         }
       />
 
       {business.isDemo ? (
         <Alert tone="info">
-          This workspace was seeded with demo content. Anything you edit here is saved to your business and replaces the
-          demo copy on your public page.
+          {t(
+            "Kjo hapësirë u mbush me përmbajtje demo. Çdo gjë që ndryshoni këtu ruhet për biznesin tuaj dhe zëvendëson kopjen demo në faqen tuaj publike.",
+            "This workspace was seeded with demo content. Anything you edit here is saved to your business and replaces the demo copy on your public page.",
+          )}
         </Alert>
       ) : null}
 
       <div
         role="tablist"
-        aria-label="Website sections"
+        aria-label={t("Seksionet e faqes", "Website sections")}
         className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-line bg-cream p-1"
       >
         {TABS.map((item) => {
@@ -220,7 +249,7 @@ export function WebsiteClient({
               }`}
             >
               <Icon className="h-4 w-4" />
-              {item.label}
+              {t(item.labelSq, item.labelEn)}
             </button>
           );
         })}
@@ -273,18 +302,21 @@ function FormAlerts({ notice, message }: { notice: string | null; message: strin
 
 function SaveRow({
   saving,
-  label = "Save changes",
+  label,
   hint,
 }: {
   saving: boolean;
   label?: string;
   hint?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-xs text-taupe">{hint ?? "Changes appear on your public website right after saving."}</p>
+      <p className="text-xs text-taupe">
+        {hint ?? t("Ndryshimet shfaqen në faqen tuaj publike menjëherë pas ruajtjes.", "Changes appear on your public website right after saving.")}
+      </p>
       <button type="submit" className="admin-btn admin-btn-primary" disabled={saving}>
-        {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {label}
+        {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {label ?? t("Ruaj ndryshimet", "Save changes")}
       </button>
     </div>
   );
@@ -295,6 +327,8 @@ function SaveRow({
 // ---------------------------------------------------------------------------
 
 function BrandTab({ business }: { business: Business }) {
+  const t = useT();
+  const fields = colorFields(t);
   const { errors, setErrors, message, notice, saving, save } = useProfileSave();
   const [name, setName] = useState(business.name);
   const [businessType, setBusinessType] = useState(business.businessType);
@@ -313,9 +347,9 @@ function BrandTab({ business }: { business: Business }) {
   const activePreset = useMemo(
     () =>
       THEME_PRESETS.find((preset) =>
-        COLOR_FIELDS.every(({ key }) => preset.colors[key].toLowerCase() === colors[key].trim().toLowerCase()),
+        fields.every(({ key }) => preset.colors[key].toLowerCase() === colors[key].trim().toLowerCase()),
       )?.id ?? null,
-    [colors],
+    [colors, fields],
   );
 
   const setColor = (key: keyof ThemeColors, value: string) => {
@@ -326,10 +360,13 @@ function BrandTab({ business }: { business: Business }) {
     event.preventDefault();
     const next: Record<string, string> = {};
     const trimmedName = name.trim();
-    if (trimmedName.length < 2) next.name = "Business name must be at least 2 characters.";
-    for (const field of COLOR_FIELDS) {
+    if (trimmedName.length < 2) next.name = t("Emri i biznesit duhet të ketë të paktën 2 karaktere.", "Business name must be at least 2 characters.");
+    for (const field of fields) {
       if (!HEX_RE.test(colors[field.key].trim())) {
-        next[field.key] = `${field.label} must be a 6-digit hex colour like #5b4636.`;
+        next[field.key] = t(
+          `${field.label} duhet të jetë një ngjyrë hex me 6 shifra si #5b4636.`,
+          `${field.label} must be a 6-digit hex colour like #5b4636.`,
+        );
       }
     }
     setErrors(next);
@@ -352,7 +389,7 @@ function BrandTab({ business }: { business: Business }) {
         aboutImage,
         ...cleaned,
       },
-      "Brand and theme saved. Your website now uses these settings.",
+      t("Brandi dhe tema u ruajtën. Faqja juaj tani përdor këto cilësime.", "Brand and theme saved. Your website now uses these settings."),
     );
     if (saved) {
       setName(trimmedName);
@@ -366,13 +403,16 @@ function BrandTab({ business }: { business: Business }) {
       <FormAlerts notice={notice} message={message} />
 
       <FormSection
-        title="Identity"
-        description="Your business name and studio type appear in the header, footer and page titles."
+        title={t("Identiteti", "Identity")}
+        description={t(
+          "Emri i biznesit dhe lloji i studios shfaqen në kokë, në fund dhe në titujt e faqeve.",
+          "Your business name and studio type appear in the header, footer and page titles.",
+        )}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="site-name" className="admin-label">
-              Business name <span className="text-danger">*</span>
+              {t("Emri i biznesit", "Business name")} <span className="text-danger">*</span>
             </label>
             <input
               id="site-name"
@@ -386,26 +426,29 @@ function BrandTab({ business }: { business: Business }) {
           </div>
           <div>
             <label htmlFor="site-type" className="admin-label">
-              Studio type
+              {t("Lloji i studios", "Studio type")}
             </label>
             <input
               id="site-type"
               value={businessType}
               onChange={(event) => setBusinessType(event.target.value)}
               className="admin-input"
-              placeholder="e.g. Nail & Hair Studio"
+              placeholder={t("p.sh. Studio thonjve dhe flokëve", "e.g. Nail & Hair Studio")}
               maxLength={80}
               aria-invalid={Boolean(errors.businessType)}
             />
             {errors.businessType ? <p className="admin-field-error">{errors.businessType}</p> : null}
-            <p className="admin-hint">Shown next to your name across the website.</p>
+            <p className="admin-hint">{t("Shfaqet pranë emrit tuaj në të gjithë faqen.", "Shown next to your name across the website.")}</p>
           </div>
         </div>
       </FormSection>
 
       <FormSection
-        title="Imagery"
-        description="Logo appears in the header and footer. The hero photo sits behind your homepage headline, and the About photo illustrates your story."
+        title={t("Imazhet", "Imagery")}
+        description={t(
+          "Logoja shfaqet në kokë dhe në fund. Fotoja kryesore qëndron pas titullit të ballinës, dhe fotoja e faqes Rreth nesh ilustron historinë tuaj.",
+          "Logo appears in the header and footer. The hero photo sits behind your homepage headline, and the About photo illustrates your story.",
+        )}
       >
         <div className="space-y-4">
           <ImageUploadField
@@ -415,30 +458,42 @@ function BrandTab({ business }: { business: Business }) {
             error={errors.logoImage}
             previewClassName="h-28 w-28"
             rounded="rounded-2xl"
-            hint="Square JPG, PNG or WebP up to 4 MB. Without a logo we show your initials in a circle."
+            hint={t(
+              "JPG, PNG ose WebP katror deri në 4 MB. Pa logo, shfaqim inicialet tuaja në një rreth.",
+              "Square JPG, PNG or WebP up to 4 MB. Without a logo we show your initials in a circle.",
+            )}
           />
           <ImageUploadField
-            label="Homepage hero photo"
+            label={t("Fotoja kryesore e ballinës", "Homepage hero photo")}
             value={heroImage}
             onChange={setHeroImage}
             error={errors.heroImage}
             previewClassName="h-40 w-full"
-            hint="Wide landscape photo (JPG, PNG or WebP up to 4 MB) — your studio, team or signature work."
+            hint={t(
+              "Foto e gjerë horizontale (JPG, PNG ose WebP deri në 4 MB) — studioja, ekipi ose puna juaj ikonike.",
+              "Wide landscape photo (JPG, PNG or WebP up to 4 MB) — your studio, team or signature work.",
+            )}
           />
           <ImageUploadField
-            label="About page photo"
+            label={t("Fotoja e faqes Rreth nesh", "About page photo")}
             value={aboutImage}
             onChange={setAboutImage}
             error={errors.aboutImage}
             previewClassName="h-40 w-full"
-            hint="Portrait or square photo (JPG, PNG or WebP up to 4 MB) shown beside your story."
+            hint={t(
+              "Foto vertikale ose katrore (JPG, PNG ose WebP deri në 4 MB) që shfaqet pranë historisë tuaj.",
+              "Portrait or square photo (JPG, PNG or WebP up to 4 MB) shown beside your story.",
+            )}
           />
         </div>
       </FormSection>
 
       <FormSection
-        title="Colour palette"
-        description="Pick a ready-made palette or fine-tune each colour. Colours are stored per business and applied across your whole website."
+        title={t("Paleta e ngjyrave", "Colour palette")}
+        description={t(
+          "Zgjidhni një paletë të gatshme ose rregulloni çdo ngjyrë. Ngjyrat ruhen për biznes dhe zbatohen në të gjithë faqen tuaj.",
+          "Pick a ready-made palette or fine-tune each colour. Colours are stored per business and applied across your whole website.",
+        )}
       >
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {THEME_PRESETS.map((preset) => {
@@ -468,8 +523,8 @@ function BrandTab({ business }: { business: Business }) {
                   />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-bold text-ink">{preset.name}</span>
-                  <span className="block truncate text-[0.68rem] text-taupe">{preset.description}</span>
+                  <span className="block truncate text-xs font-bold text-ink">{t(preset.nameSq, preset.nameEn)}</span>
+                  <span className="block truncate text-[0.68rem] text-taupe">{t(preset.descriptionSq, preset.descriptionEn)}</span>
                 </span>
                 {active ? <IconCheck className="h-4 w-4 shrink-0 text-espresso" /> : null}
               </button>
@@ -478,7 +533,7 @@ function BrandTab({ business }: { business: Business }) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {COLOR_FIELDS.map((field) => (
+          {fields.map((field) => (
             <div key={field.key} className="rounded-xl border border-line bg-linen/60 p-3">
               <div className="flex items-center gap-2">
                 <input
@@ -486,7 +541,7 @@ function BrandTab({ business }: { business: Business }) {
                   value={pickerValue(colors[field.key])}
                   onChange={(event) => setColor(field.key, event.target.value)}
                   className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-line-strong bg-cream p-0.5"
-                  aria-label={`${field.label} colour picker`}
+                  aria-label={t(`${field.label}: zgjidhësi i ngjyrave`, `${field.label} colour picker`)}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-ink">{field.label}</p>
@@ -499,7 +554,7 @@ function BrandTab({ business }: { business: Business }) {
                   spellCheck={false}
                   autoComplete="off"
                   className="admin-input !w-[6.75rem] text-center font-mono !text-xs uppercase"
-                  aria-label={`${field.label} hex value`}
+                  aria-label={t(`${field.label}: vlera hex`, `${field.label} hex value`)}
                   aria-invalid={Boolean(errors[field.key])}
                 />
               </div>
@@ -509,7 +564,13 @@ function BrandTab({ business }: { business: Business }) {
         </div>
       </FormSection>
 
-      <FormSection title="Live preview" description="A quick look at how your colours, name and prices are combined on the public site.">
+      <FormSection
+        title={t("Parapamja në kohë reale", "Live preview")}
+        description={t(
+          "Një vështrim i shpejtë se si kombinohen ngjyrat, emri dhe çmimet në faqen publike.",
+          "A quick look at how your colours, name and prices are combined on the public site.",
+        )}
+      >
         <ThemePreview
           colors={colors}
           name={name}
@@ -537,6 +598,8 @@ function ThemePreview({
   tagline: string;
   currency: string;
 }) {
+  const t = useT();
+  const lang = useLang();
   const style = {
     "--p": pickerValue(colors.themePrimary),
     "--a": pickerValue(colors.themeAccent),
@@ -547,9 +610,9 @@ function ThemePreview({
   } as CSSProperties;
 
   const samples = [
-    { title: "Signature Manicure", price: 2500, duration: "45 min" },
-    { title: "Cut & Finish", price: 3500, duration: "60 min" },
-    { title: "Glow Facial", price: 4500, duration: "50 min" },
+    { title: t("Manikyr ikonik", "Signature Manicure"), price: 2500, duration: "45 min" },
+    { title: t("Prerje & stilim", "Cut & Finish"), price: 3500, duration: "60 min" },
+    { title: t("Trajtim fytyre shkëlqyes", "Glow Facial"), price: 4500, duration: "50 min" },
   ];
 
   return (
@@ -558,19 +621,19 @@ function ThemePreview({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p style={{ color: "var(--a)" }} className="text-[0.6rem] font-bold tracking-[0.18em] uppercase">
-              {businessType || "Your studio"}
+              {businessType || t("Studioja juaj", "Your studio")}
             </p>
-            <p className="font-serif text-xl leading-tight font-semibold">{name || "Your business name"}</p>
+            <p className="font-serif text-xl leading-tight font-semibold">{name || t("Emri i biznesit tuaj", "Your business name")}</p>
           </div>
           <span
             style={{ background: "var(--p)", color: "#ffffff" }}
             className="rounded-full px-3.5 py-1.5 text-[0.68rem] font-bold"
           >
-            Book now
+            {t("Rezervo tani", "Book now")}
           </span>
         </div>
         <p style={{ color: "var(--muted)" }} className="mt-2 text-xs leading-relaxed">
-          {tagline || "Your tagline appears here."}
+          {tagline || t("Slogani juaj shfaqet këtu.", "Your tagline appears here.")}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {samples.map((sample) => (
@@ -584,7 +647,7 @@ function ThemePreview({
             >
               <p className="text-[0.72rem] font-bold">{sample.title}</p>
               <p style={{ color: "var(--p)" }} className="mt-1 text-xs font-bold">
-                {formatMoney(sample.price, currency)}
+                {formatMoney(sample.price, currency, lang)}
               </p>
               <p style={{ color: "var(--muted)" }} className="text-[0.65rem]">
                 {sample.duration}
@@ -602,6 +665,7 @@ function ThemePreview({
 // ---------------------------------------------------------------------------
 
 function HomeTab({ business }: { business: Business }) {
+  const t = useT();
   const { errors, setErrors, message, notice, saving, save } = useProfileSave();
   const [heroEyebrow, setHeroEyebrow] = useState(business.heroEyebrow);
   const [heroTitle, setHeroTitle] = useState(business.heroTitle);
@@ -612,7 +676,9 @@ function HomeTab({ business }: { business: Business }) {
     event.preventDefault();
     const next: Record<string, string> = {};
     const trimmedTitle = heroTitle.trim();
-    if (trimmedTitle.length > 0 && trimmedTitle.length < 4) next.heroTitle = "Headline is too short.";
+    if (trimmedTitle.length > 0 && trimmedTitle.length < 4) {
+      next.heroTitle = t("Titulli është shumë i shkurtër.", "Headline is too short.");
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -623,7 +689,7 @@ function HomeTab({ business }: { business: Business }) {
         tagline: tagline.trim(),
         intro: intro.trim(),
       },
-      "Homepage content saved.",
+      t("Përmbajtja e ballinës u ruajt.", "Homepage content saved."),
     );
     if (saved) {
       setHeroEyebrow(heroEyebrow.trim());
@@ -638,68 +704,89 @@ function HomeTab({ business }: { business: Business }) {
       <FormAlerts notice={notice} message={message} />
 
       <FormSection
-        title="Hero section"
-        description="The first thing customers read at the top of your homepage."
+        title={t("Seksioni kryesor", "Hero section")}
+        description={t(
+          "Gjëja e parë që klientët lexojnë në krye të ballinës tuaj.",
+          "The first thing customers read at the top of your homepage.",
+        )}
       >
         <div className="space-y-4">
           <div>
             <label htmlFor="home-eyebrow" className="admin-label">
-              Eyebrow line
+              {t("Rreshti i sipërm", "Eyebrow line")}
             </label>
             <input
               id="home-eyebrow"
               value={heroEyebrow}
               onChange={(event) => setHeroEyebrow(event.target.value)}
               className="admin-input"
-              placeholder="e.g. Nail & Hair Studio · Prishtina"
+              placeholder={t("p.sh. Studio thonjve & flokëve · Prishtinë", "e.g. Nail & Hair Studio · Prishtina")}
               maxLength={120}
               aria-invalid={Boolean(errors.heroEyebrow)}
             />
             {errors.heroEyebrow ? <p className="admin-field-error">{errors.heroEyebrow}</p> : null}
-            <p className="admin-hint">Small uppercase line shown above your main headline.</p>
+            <p className="admin-hint">
+              {t(
+                "Rresht i vogël me shkronja të mëdha që shfaqet mbi titullin tuaj kryesor.",
+                "Small uppercase line shown above your main headline.",
+              )}
+            </p>
           </div>
           <div>
             <label htmlFor="home-title" className="admin-label">
-              Main headline
+              {t("Titulli kryesor", "Main headline")}
             </label>
             <input
               id="home-title"
               value={heroTitle}
               onChange={(event) => setHeroTitle(event.target.value)}
               className="admin-input"
-              placeholder="e.g. Beautiful nails. Effortless hair."
+              placeholder={t("p.sh. Thonj të bukur. Flokë pa mundim.", "e.g. Beautiful nails. Effortless hair.")}
               maxLength={140}
               aria-invalid={Boolean(errors.heroTitle)}
             />
             {errors.heroTitle ? <p className="admin-field-error">{errors.heroTitle}</p> : null}
-            <p className="admin-hint">The large serif headline on your homepage. Leave empty to use your business name.</p>
+            <p className="admin-hint">
+              {t(
+                "Titulli i madh me shkronja serif në ballinë. Lëreni bosh për të përdorur emrin e biznesit.",
+                "The large serif headline on your homepage. Leave empty to use your business name.",
+              )}
+            </p>
           </div>
           <div>
             <label htmlFor="home-tagline" className="admin-label">
-              Tagline
+              {t("Slogani", "Tagline")}
             </label>
             <input
               id="home-tagline"
               value={tagline}
               onChange={(event) => setTagline(event.target.value)}
               className="admin-input"
-              placeholder="One short sentence that sums up your studio"
+              placeholder={t("Një fjali e shkurtër që përmbledh studion tuaj", "One short sentence that sums up your studio")}
               maxLength={160}
               aria-invalid={Boolean(errors.tagline)}
             />
             {errors.tagline ? <p className="admin-field-error">{errors.tagline}</p> : null}
-            <p className="admin-hint">Shown under your business name in the header, hero and footer.</p>
+            <p className="admin-hint">
+              {t(
+                "Shfaqet nën emrin e biznesit në kokë, në seksionin kryesor dhe në fund.",
+                "Shown under your business name in the header, hero and footer.",
+              )}
+            </p>
           </div>
         </div>
       </FormSection>
 
       <FormSection
-        title="Introduction"
-        description="A friendly paragraph shown on your homepage right below the hero and in the About preview."
+        title={t("Hyrja", "Introduction")}
+        description={t(
+          "Një paragraf miqësor që shfaqet në ballinë menjëherë nën seksionin kryesor dhe në parapamjen e faqes Rreth nesh.",
+          "A friendly paragraph shown on your homepage right below the hero and in the About preview.",
+        )}
       >
         <div>
           <label htmlFor="home-intro" className="admin-label">
-            Homepage introduction
+            {t("Hyrja e ballinës", "Homepage introduction")}
           </label>
           <textarea
             id="home-intro"
@@ -711,7 +798,12 @@ function HomeTab({ business }: { business: Business }) {
             aria-invalid={Boolean(errors.intro)}
           />
           {errors.intro ? <p className="admin-field-error">{errors.intro}</p> : null}
-          <p className="admin-hint">{intro.length}/800 characters — two or three sentences work best.</p>
+          <p className="admin-hint">
+            {t(
+              `${intro.length}/800 karaktere — dy ose tre fjali funksionojnë më mirë.`,
+              `${intro.length}/800 characters — two or three sentences work best.`,
+            )}
+          </p>
         </div>
       </FormSection>
 
@@ -725,6 +817,7 @@ function HomeTab({ business }: { business: Business }) {
 // ---------------------------------------------------------------------------
 
 function AboutTab({ business }: { business: Business }) {
+  const t = useT();
   const { errors, message, notice, saving, save } = useProfileSave();
   const [aboutTitle, setAboutTitle] = useState(business.aboutTitle);
   const [aboutText, setAboutText] = useState(business.aboutText);
@@ -740,7 +833,7 @@ function AboutTab({ business }: { business: Business }) {
         philosophy: philosophy.trim(),
         experienceText: experienceText.trim(),
       },
-      "About page content saved.",
+      t("Përmbajtja e faqes Rreth nesh u ruajt.", "About page content saved."),
     );
   };
 
@@ -748,18 +841,24 @@ function AboutTab({ business }: { business: Business }) {
     <form onSubmit={submit} noValidate className="space-y-6">
       <FormAlerts notice={notice} message={message} />
 
-      <FormSection title="Our story" description="Tell customers who you are and what makes your studio special.">
+      <FormSection
+        title={t("Historia jonë", "Our story")}
+        description={t(
+          "Tregojuni klientëve kush jeni dhe çfarë e bën studion tuaj të veçantë.",
+          "Tell customers who you are and what makes your studio special.",
+        )}
+      >
         <div className="space-y-4">
           <div>
             <label htmlFor="about-title" className="admin-label">
-              About page heading
+              {t("Titulli i faqes Rreth nesh", "About page heading")}
             </label>
             <input
               id="about-title"
               value={aboutTitle}
               onChange={(event) => setAboutTitle(event.target.value)}
               className="admin-input"
-              placeholder="e.g. A studio built around you"
+              placeholder={t("p.sh. Një studio e ndërtuar rreth jush", "e.g. A studio built around you")}
               maxLength={160}
               aria-invalid={Boolean(errors.aboutTitle)}
             />
@@ -767,7 +866,7 @@ function AboutTab({ business }: { business: Business }) {
           </div>
           <div>
             <label htmlFor="about-text" className="admin-label">
-              Main story
+              {t("Historia kryesore", "Main story")}
             </label>
             <textarea
               id="about-text"
@@ -779,16 +878,27 @@ function AboutTab({ business }: { business: Business }) {
               aria-invalid={Boolean(errors.aboutText)}
             />
             {errors.aboutText ? <p className="admin-field-error">{errors.aboutText}</p> : null}
-            <p className="admin-hint">Who you are, how the studio started and what customers can expect. Use blank lines to separate paragraphs.</p>
+            <p className="admin-hint">
+              {t(
+                "Kush jeni, si filloi studioja dhe çfarë mund të presin klientët. Përdorni rreshta bosh për të ndarë paragrafët.",
+                "Who you are, how the studio started and what customers can expect. Use blank lines to separate paragraphs.",
+              )}
+            </p>
           </div>
         </div>
       </FormSection>
 
-      <FormSection title="Approach & experience" description="Two supporting blocks shown alongside your story on the About page.">
+      <FormSection
+        title={t("Qasja & përvoja", "Approach & experience")}
+        description={t(
+          "Dy blloqe mbështetëse që shfaqen pranë historisë tuaj në faqen Rreth nesh.",
+          "Two supporting blocks shown alongside your story on the About page.",
+        )}
+      >
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <label htmlFor="about-philosophy" className="admin-label">
-              Philosophy
+              {t("Filozofia", "Philosophy")}
             </label>
             <textarea
               id="about-philosophy"
@@ -800,11 +910,13 @@ function AboutTab({ business }: { business: Business }) {
               aria-invalid={Boolean(errors.philosophy)}
             />
             {errors.philosophy ? <p className="admin-field-error">{errors.philosophy}</p> : null}
-            <p className="admin-hint">Your approach to beauty, hygiene and care.</p>
+            <p className="admin-hint">
+              {t("Qasja juaj ndaj bukurisë, higjienës dhe kujdesit.", "Your approach to beauty, hygiene and care.")}
+            </p>
           </div>
           <div>
             <label htmlFor="about-experience" className="admin-label">
-              Experience & team
+              {t("Përvoja & ekipi", "Experience & team")}
             </label>
             <textarea
               id="about-experience"
@@ -816,7 +928,12 @@ function AboutTab({ business }: { business: Business }) {
               aria-invalid={Boolean(errors.experienceText)}
             />
             {errors.experienceText ? <p className="admin-field-error">{errors.experienceText}</p> : null}
-            <p className="admin-hint">Years of experience, qualifications, products you trust.</p>
+            <p className="admin-hint">
+              {t(
+                "Vitet e përvojës, kualifikimet, produktet në të cilat besoni.",
+                "Years of experience, qualifications, products you trust.",
+              )}
+            </p>
           </div>
         </div>
       </FormSection>
@@ -831,6 +948,7 @@ function AboutTab({ business }: { business: Business }) {
 // ---------------------------------------------------------------------------
 
 function ContactTab({ business }: { business: Business }) {
+  const t = useT();
   const { errors, setErrors, message, notice, saving, save } = useProfileSave();
   const [email, setEmail] = useState(business.email);
   const [phone, setPhone] = useState(business.phone);
@@ -856,19 +974,21 @@ function ContactTab({ business }: { business: Business }) {
       facebook: facebook.trim(),
       tiktok: tiktok.trim(),
     };
-    if (values.email && !EMAIL_RE.test(values.email)) next.email = "Enter a valid email address.";
+    if (values.email && !EMAIL_RE.test(values.email)) next.email = t("Shkruani një adresë email të vlefshme.", "Enter a valid email address.");
     for (const [key, label] of [
-      ["mapsUrl", "Map link"],
-      ["instagram", "Instagram link"],
-      ["facebook", "Facebook link"],
-      ["tiktok", "TikTok link"],
+      ["mapsUrl", t("Lidhja e hartës", "Map link")],
+      ["instagram", t("Lidhja e Instagramit", "Instagram link")],
+      ["facebook", t("Lidhja e Facebook", "Facebook link")],
+      ["tiktok", t("Lidhja e TikTok", "TikTok link")],
     ] as const) {
-      if (values[key] && !URL_RE.test(values[key])) next[key] = `${label} must start with https:// or http://.`;
+      if (values[key] && !URL_RE.test(values[key])) {
+        next[key] = t(`${label} duhet të fillojë me https:// ose http://.`, `${label} must start with https:// or http://.`);
+      }
     }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const saved = await save(values, "Contact and social details saved.");
+    const saved = await save(values, t("Të dhënat e kontaktit dhe rrjetet sociale u ruajtën.", "Contact and social details saved."));
     if (saved) {
       setEmail(values.email);
       setPhone(values.phone);
@@ -886,7 +1006,13 @@ function ContactTab({ business }: { business: Business }) {
     <form onSubmit={submit} noValidate className="space-y-6">
       <FormAlerts notice={notice} message={message} />
 
-      <FormSection title="Contact details" description="Shown in your website footer, contact section and on your booking confirmation.">
+      <FormSection
+        title={t("Të dhënat e kontaktit", "Contact details")}
+        description={t(
+          "Shfaqen në fundin e faqes, në seksionin e kontaktit dhe në konfirmimin e rezervimit.",
+          "Shown in your website footer, contact section and on your booking confirmation.",
+        )}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="contact-email" className="admin-label">
@@ -906,7 +1032,7 @@ function ContactTab({ business }: { business: Business }) {
           </div>
           <div>
             <label htmlFor="contact-phone" className="admin-label">
-              Phone
+              {t("Telefoni", "Phone")}
             </label>
             <input
               id="contact-phone"
@@ -935,11 +1061,13 @@ function ContactTab({ business }: { business: Business }) {
               aria-invalid={Boolean(errors.whatsapp)}
             />
             {errors.whatsapp ? <p className="admin-field-error">{errors.whatsapp}</p> : null}
-            <p className="admin-hint">Adds a “Chat on WhatsApp” button for customers.</p>
+            <p className="admin-hint">
+              {t("Shton një buton “Bisedoni në WhatsApp” për klientët.", "Adds a “Chat on WhatsApp” button for customers.")}
+            </p>
           </div>
           <div>
             <label htmlFor="contact-city" className="admin-label">
-              City
+              {t("Qyteti", "City")}
             </label>
             <input
               id="contact-city"
@@ -954,7 +1082,7 @@ function ContactTab({ business }: { business: Business }) {
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="contact-address" className="admin-label">
-              Street address
+              {t("Adresa e rrugës", "Street address")}
             </label>
             <input
               id="contact-address"
@@ -969,7 +1097,7 @@ function ContactTab({ business }: { business: Business }) {
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="contact-maps" className="admin-label">
-              Google Maps link
+              {t("Lidhja e Google Maps", "Google Maps link")}
             </label>
             <input
               id="contact-maps"
@@ -982,12 +1110,17 @@ function ContactTab({ business }: { business: Business }) {
               aria-invalid={Boolean(errors.mapsUrl)}
             />
             {errors.mapsUrl ? <p className="admin-field-error">{errors.mapsUrl}</p> : null}
-            <p className="admin-hint">Optional link behind “Get directions” on your website.</p>
+            <p className="admin-hint">
+              {t("Lidhje opsionale pas “Merr udhëzimet” në faqen tuaj.", "Optional link behind “Get directions” on your website.")}
+            </p>
           </div>
         </div>
       </FormSection>
 
-      <FormSection title="Social media" description="Leave any field empty to hide that icon from your website.">
+      <FormSection
+        title={t("Rrjetet sociale", "Social media")}
+        description={t("Lëreni çdo fushë bosh për të fshehur atë ikonë nga faqja juaj.", "Leave any field empty to hide that icon from your website.")}
+      >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label htmlFor="contact-instagram" className="admin-label">
@@ -1065,9 +1198,12 @@ function HoursTab({
   hours: BusinessHours[];
   closedDates: ClosedDate[];
 }) {
+  const t = useT();
+  const lang = useLang();
+  const weekdayOptions = weekdaysFor(lang);
   const router = useRouter();
   const [days, setDays] = useState<DayHours[]>(() =>
-    WEEKDAYS.map((day) => {
+    weekdayOptions.map((day) => {
       const found = hours.find((entry) => entry.dayOfWeek === day.value);
       return {
         dayOfWeek: day.value,
@@ -1105,11 +1241,11 @@ function HoursTab({
     const date = newDate.trim();
     const reason = newReason.trim();
     if (!isValidISODate(date)) {
-      setClosedError("Choose a valid date to close.");
+      setClosedError(t("Zgjidhni një datë të vlefshme për mbyllje.", "Choose a valid date to close."));
       return;
     }
     if (closed.some((entry) => entry.date === date)) {
-      setClosedError("That date is already in the list.");
+      setClosedError(t("Ajo datë është tashmë në listë.", "That date is already in the list."));
       return;
     }
     setClosedError(null);
@@ -1127,11 +1263,14 @@ function HoursTab({
     for (const entry of days) {
       if (entry.isClosed) continue;
       if (!isValidTime(entry.openTime) || !isValidTime(entry.closeTime)) {
-        next.hours = "Opening and closing times must use HH:MM.";
+        next.hours = t("Oraret e hapjes dhe mbylljes duhet të jenë në formatin HH:MM.", "Opening and closing times must use HH:MM.");
         break;
       }
       if (timeToMinutes(entry.openTime) >= timeToMinutes(entry.closeTime)) {
-        next.hours = "Closing time must be later than opening time on every open day.";
+        next.hours = t(
+          "Ora e mbylljes duhet të jetë pas orës së hapjes në çdo ditë të hapur.",
+          "Closing time must be later than opening time on every open day.",
+        );
         break;
       }
     }
@@ -1139,13 +1278,13 @@ function HoursTab({
     const advance = Number(maxAdvance);
     const noticeHours = Number(minNotice);
     if (!Number.isInteger(interval) || interval < 5 || interval > 120) {
-      next.slotIntervalMinutes = "Slot interval must be between 5 and 120 minutes.";
+      next.slotIntervalMinutes = t("Intervali i orareve duhet të jetë midis 5 dhe 120 minutash.", "Slot interval must be between 5 and 120 minutes.");
     }
     if (!Number.isInteger(advance) || advance < 1 || advance > 365) {
-      next.maxAdvanceDays = "Advance booking window must be between 1 and 365 days.";
+      next.maxAdvanceDays = t("Afati i rezervimit paraprak duhet të jetë midis 1 dhe 365 ditësh.", "Advance booking window must be between 1 and 365 days.");
     }
     if (!Number.isInteger(noticeHours) || noticeHours < 0 || noticeHours > 72) {
-      next.minNoticeHours = "Minimum notice must be between 0 and 72 hours.";
+      next.minNoticeHours = t("Njoftimi minimal duhet të jetë midis 0 dhe 72 orësh.", "Minimum notice must be between 0 and 72 hours.");
     }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -1173,7 +1312,7 @@ function HoursTab({
       setErrors(result.error.fieldErrors ?? {});
       return;
     }
-    setNotice("Opening hours and booking rules saved.");
+    setNotice(t("Orari i punës dhe rregullat e rezervimit u ruajtën.", "Opening hours and booking rules saved."));
     router.refresh();
   };
 
@@ -1182,12 +1321,15 @@ function HoursTab({
       <FormAlerts notice={notice} message={message} />
 
       <FormSection
-        title="Weekly opening hours"
-        description={`Regular opening hours shown on your website (${business.timezone}). Switch a day off to mark it as closed.`}
+        title={t("Orari javor i punës", "Weekly opening hours")}
+        description={t(
+          `Orari i rregullt i shfaqur në faqen tuaj (${business.timezone}). Fikni një ditë për ta shënuar si të mbyllur.`,
+          `Regular opening hours shown on your website (${business.timezone}). Switch a day off to mark it as closed.`,
+        )}
       >
         <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-cream">
           {days.map((entry) => {
-            const day = WEEKDAYS.find((item) => item.value === entry.dayOfWeek) ?? WEEKDAYS[0];
+            const day = weekdayOptions.find((item) => item.value === entry.dayOfWeek) ?? weekdayOptions[0];
             return (
               <div
                 key={entry.dayOfWeek}
@@ -1197,12 +1339,12 @@ function HoursTab({
                   <Toggle
                     checked={!entry.isClosed}
                     onChange={(open) => updateDay(entry.dayOfWeek, { isClosed: !open })}
-                    label={`${day.label} open`}
+                    label={t(`${day.label}: hapur`, `${day.label} open`)}
                   />
                   <span className={`text-sm font-bold ${entry.isClosed ? "text-taupe" : "text-ink"}`}>{day.label}</span>
                 </div>
                 {entry.isClosed ? (
-                  <span className="text-xs font-semibold text-taupe">Closed all day</span>
+                  <span className="text-xs font-semibold text-taupe">{t("Mbyllur gjatë gjithë ditës", "Closed all day")}</span>
                 ) : (
                   <div className="flex items-center gap-2">
                     <input
@@ -1210,15 +1352,15 @@ function HoursTab({
                       value={entry.openTime}
                       onChange={(event) => updateDay(entry.dayOfWeek, { openTime: event.target.value })}
                       className="admin-input !w-[7.25rem] !py-1.5 !text-xs"
-                      aria-label={`${day.label} opening time`}
+                      aria-label={t(`${day.label}: ora e hapjes`, `${day.label} opening time`)}
                     />
-                    <span className="text-xs font-semibold text-taupe">to</span>
+                    <span className="text-xs font-semibold text-taupe">{t("deri", "to")}</span>
                     <input
                       type="time"
                       value={entry.closeTime}
                       onChange={(event) => updateDay(entry.dayOfWeek, { closeTime: event.target.value })}
                       className="admin-input !w-[7.25rem] !py-1.5 !text-xs"
-                      aria-label={`${day.label} closing time`}
+                      aria-label={t(`${day.label}: ora e mbylljes`, `${day.label} closing time`)}
                     />
                   </div>
                 )}
@@ -1230,19 +1372,22 @@ function HoursTab({
       </FormSection>
 
       <FormSection
-        title="Closed dates"
-        description="Holidays or days away. Customers cannot book on these dates, even if the weekday is normally open."
+        title={t("Datat e mbyllura", "Closed dates")}
+        description={t(
+          "Pushime ose ditë mungese. Klientët nuk mund të rezervojnë në këto data, edhe nëse dita e javës është normalisht e hapur.",
+          "Holidays or days away. Customers cannot book on these dates, even if the weekday is normally open.",
+        )}
       >
         <div className="rounded-xl border border-line bg-cream p-3 sm:p-4">
           {closed.length === 0 ? (
-            <p className="text-xs text-taupe">No closed dates yet.</p>
+            <p className="text-xs text-taupe">{t("Ende pa data të mbyllura.", "No closed dates yet.")}</p>
           ) : (
             <ul className="mb-3 divide-y divide-line border-b border-line">
               {closed.map((entry) => (
                 <li key={entry.date} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-ink">
-                      {isValidISODate(entry.date) ? formatDateMedium(entry.date) : entry.date}{" "}
+                      {isValidISODate(entry.date) ? formatDateMedium(entry.date, lang) : entry.date}{" "}
                       <span className="font-mono text-[0.68rem] font-medium text-taupe">{entry.date}</span>
                     </p>
                     {entry.reason ? <p className="truncate text-xs text-taupe">{entry.reason}</p> : null}
@@ -1251,9 +1396,9 @@ function HoursTab({
                     type="button"
                     onClick={() => setClosed((prev) => prev.filter((item) => item.date !== entry.date))}
                     className="admin-btn admin-btn-ghost admin-btn-sm !text-danger"
-                    aria-label={`Remove ${entry.date}`}
+                    aria-label={t(`Hiq ${entry.date}`, `Remove ${entry.date}`)}
                   >
-                    <IconTrash className="h-3.5 w-3.5" /> Remove
+                    <IconTrash className="h-3.5 w-3.5" /> {t("Hiq", "Remove")}
                   </button>
                 </li>
               ))}
@@ -1262,7 +1407,7 @@ function HoursTab({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="sm:w-44">
               <label htmlFor="closed-date" className="admin-label">
-                Date
+                {t("Data", "Date")}
               </label>
               <input
                 id="closed-date"
@@ -1277,32 +1422,43 @@ function HoursTab({
             </div>
             <div className="min-w-0 flex-1">
               <label htmlFor="closed-reason" className="admin-label">
-                Reason <span className="font-medium text-taupe">(optional)</span>
+                {t("Arsyeja", "Reason")} <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
               </label>
               <input
                 id="closed-reason"
                 value={newReason}
                 onChange={(event) => setNewReason(event.target.value)}
                 className="admin-input"
-                placeholder="e.g. Public holiday"
+                placeholder={t("p.sh. Festë publike", "e.g. Public holiday")}
                 maxLength={100}
               />
             </div>
             <button type="button" className="admin-btn admin-btn-secondary" onClick={addClosedDate}>
-              <IconPlus className="h-4 w-4" /> Add date
+              <IconPlus className="h-4 w-4" /> {t("Shto datën", "Add date")}
             </button>
           </div>
           {closedError ? <p className="admin-field-error">{closedError}</p> : null}
           {errors.closedDates ? <p className="admin-field-error">{errors.closedDates}</p> : null}
-          <p className="admin-hint">Remember to click “Save changes” below to store the list.</p>
+          <p className="admin-hint">
+            {t(
+              "Mos harroni të klikoni “Ruaj ndryshimet” më poshtë për të ruajtur listën.",
+              "Remember to click “Save changes” below to store the list.",
+            )}
+          </p>
         </div>
       </FormSection>
 
-      <FormSection title="Booking rules" description="Control how customers can book online and whether new requests need your approval.">
+      <FormSection
+        title={t("Rregullat e rezervimit", "Booking rules")}
+        description={t(
+          "Kontrolloni si klientët mund të rezervojnë online dhe nëse kërkesat e reja kanë nevojë për miratimin tuaj.",
+          "Control how customers can book online and whether new requests need your approval.",
+        )}
+      >
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="slot-interval" className="admin-label">
-              Time slot interval
+              {t("Intervali i orareve", "Time slot interval")}
             </label>
             <select
               id="slot-interval"
@@ -1312,16 +1468,16 @@ function HoursTab({
             >
               {slotOptions.map((value) => (
                 <option key={value} value={String(value)}>
-                  Every {value} minutes
+                  {t(`Çdo ${value} minuta`, `Every ${value} minutes`)}
                 </option>
               ))}
             </select>
             {errors.slotIntervalMinutes ? <p className="admin-field-error">{errors.slotIntervalMinutes}</p> : null}
-            <p className="admin-hint">How often start times are offered.</p>
+            <p className="admin-hint">{t("Sa shpesh ofrohen oraret e fillimit.", "How often start times are offered.")}</p>
           </div>
           <div>
             <label htmlFor="max-advance" className="admin-label">
-              Book up to (days ahead)
+              {t("Rezervim deri në (ditë përpara)", "Book up to (days ahead)")}
             </label>
             <input
               id="max-advance"
@@ -1335,11 +1491,11 @@ function HoursTab({
               aria-invalid={Boolean(errors.maxAdvanceDays)}
             />
             {errors.maxAdvanceDays ? <p className="admin-field-error">{errors.maxAdvanceDays}</p> : null}
-            <p className="admin-hint">How far in advance customers can book.</p>
+            <p className="admin-hint">{t("Sa larg përpara mund të rezervojnë klientët.", "How far in advance customers can book.")}</p>
           </div>
           <div>
             <label htmlFor="min-notice" className="admin-label">
-              Minimum notice (hours)
+              {t("Njoftimi minimal (orë)", "Minimum notice (hours)")}
             </label>
             <input
               id="min-notice"
@@ -1353,27 +1509,44 @@ function HoursTab({
               aria-invalid={Boolean(errors.minNoticeHours)}
             />
             {errors.minNoticeHours ? <p className="admin-field-error">{errors.minNoticeHours}</p> : null}
-            <p className="admin-hint">0 lets customers book the next available slot today.</p>
+            <p className="admin-hint">
+              {t("0 i lejon klientët të rezervojnë orarin e parë të lirë sot.", "0 lets customers book the next available slot today.")}
+            </p>
           </div>
         </div>
 
         <div className="flex items-start justify-between gap-4 rounded-xl border border-line bg-cream p-3 sm:p-4">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-ink">Automatically confirm online bookings</p>
+            <p className="text-sm font-bold text-ink">{t("Konfirmo automatikisht rezervimet online", "Automatically confirm online bookings")}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-taupe">
               {autoConfirm
-                ? "New online bookings are confirmed instantly and appear on your calendar as Confirmed."
-                : "New online bookings wait in Pending until you confirm or reject them in Appointments."}
+                ? t(
+                    "Rezervimet e reja online konfirmohen menjëherë dhe shfaqen në kalendarin tuaj si të Konfirmuara.",
+                    "New online bookings are confirmed instantly and appear on your calendar as Confirmed.",
+                  )
+                : t(
+                    "Rezervimet e reja online presin si Në pritje derisa t'i konfirmoni ose refuzoni te Takimet.",
+                    "New online bookings wait in Pending until you confirm or reject them in Appointments.",
+                  )}
             </p>
           </div>
-          <Toggle checked={autoConfirm} onChange={setAutoConfirm} label="Automatically confirm online bookings" />
+          <Toggle
+            checked={autoConfirm}
+            onChange={setAutoConfirm}
+            label={t("Konfirmo automatikisht rezervimet online", "Automatically confirm online bookings")}
+          />
         </div>
       </FormSection>
 
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-taupe">Existing bookings keep their times; new bookings follow these rules.</p>
+        <p className="text-xs text-taupe">
+          {t(
+            "Rezervimet ekzistuese mbajnë oraret e tyre; rezervimet e reja ndjekin këto rregulla.",
+            "Existing bookings keep their times; new bookings follow these rules.",
+          )}
+        </p>
         <button type="submit" className="admin-btn admin-btn-primary" disabled={saving}>
-          {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} Save changes
+          {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {t("Ruaj ndryshimet", "Save changes")}
         </button>
       </div>
     </form>

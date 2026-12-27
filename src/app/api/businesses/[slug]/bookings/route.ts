@@ -9,7 +9,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     const { slug } = await params;
     const limit = checkRateLimit(`booking:${clientIp(request)}`, 12, 600);
     if (!limit.allowed) {
-      const response = jsonError(
+      const response = await jsonError(
         429,
         "RATE_LIMITED",
         "Too many booking attempts. Please wait a few minutes and try again.",

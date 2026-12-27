@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { GALLERY_CATEGORIES, GALLERY_CATEGORY_LABELS, type GalleryItem } from "@/lib/types";
+import { GALLERY_CATEGORIES, type GalleryItem } from "@/lib/types";
+import { galleryCategoryLabel } from "@/lib/i18n-messages";
 import { IconChevronLeft, IconChevronRight, IconImage, IconX } from "@/components/icons";
-
-function categoryLabel(category: string): string {
-  return GALLERY_CATEGORY_LABELS[category] ?? category;
-}
+import { useLang, useT } from "@/components/LangProvider";
 
 export function GalleryGrid({ items }: { items: GalleryItem[] }) {
+  const t = useT();
+  const lang = useLang();
+  const categoryLabel = (category: string) => galleryCategoryLabel(category, lang);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -59,7 +60,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
 
   return (
     <div>
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Gallery categories">
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t("Kategoritë e galerisë", "Gallery categories")}>
         <button
           type="button"
           role="tab"
@@ -75,7 +76,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
               : { borderColor: "var(--_line-strong)", color: "var(--brand-primary)" }
           }
         >
-          All work
+          {t("Të gjitha punimet", "All work")}
           <span className="rounded-full px-1.5 py-0.5 text-[0.65rem] font-bold opacity-80">{items.length}</span>
         </button>
         {categories.map((category) => {
@@ -110,8 +111,10 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
           <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: "var(--_tint-strong)" }}>
             <IconImage className="h-5 w-5" />
           </span>
-          <h3 className="site-heading mt-4 text-2xl">No photos in this category yet</h3>
-          <p className="mt-2 max-w-sm text-sm site-muted">We are adding new work regularly — check back soon.</p>
+          <h3 className="site-heading mt-4 text-2xl">{t("Nuk ka ende foto në këtë kategori", "No photos in this category yet")}</h3>
+          <p className="mt-2 max-w-sm text-sm site-muted">
+            {t("Po shtojmë punime të reja rregullisht — kthehuni së shpejti.", "We are adding new work regularly — check back soon.")}
+          </p>
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:gap-5">
@@ -121,7 +124,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
               type="button"
               onClick={() => setLightboxIndex(index)}
               className="group relative block overflow-hidden rounded-[1.25rem] text-left focus-visible:outline-offset-4"
-              aria-label={`Open ${item.title} — ${categoryLabel(item.category)}`}
+              aria-label={`${t("Hap", "Open")} ${item.title} — ${categoryLabel(item.category)}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -149,14 +152,14 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
           className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm sm:p-8"
           role="dialog"
           aria-modal="true"
-          aria-label={`${active.title} — image ${lightboxIndex + 1} of ${filtered.length}`}
+          aria-label={`${active.title} — ${t("foto", "image")} ${lightboxIndex + 1} ${t("nga", "of")} ${filtered.length}`}
           onClick={close}
         >
           <button
             type="button"
             onClick={close}
             className="absolute top-4 right-4 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:top-6 sm:right-6"
-            aria-label="Close gallery"
+            aria-label={t("Mbyll galerinë", "Close gallery")}
           >
             <IconX className="h-5 w-5" />
           </button>
@@ -170,7 +173,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                   step(-1);
                 }}
                 className="absolute top-1/2 left-3 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:left-6 sm:h-12 sm:w-12"
-                aria-label="Previous image"
+                aria-label={t("Fotoja e mëparshme", "Previous image")}
               >
                 <IconChevronLeft className="h-5 w-5" />
               </button>
@@ -181,7 +184,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                   step(1);
                 }}
                 className="absolute top-1/2 right-3 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:right-6 sm:h-12 sm:w-12"
-                aria-label="Next image"
+                aria-label={t("Fotoja tjetër", "Next image")}
               >
                 <IconChevronRight className="h-5 w-5" />
               </button>

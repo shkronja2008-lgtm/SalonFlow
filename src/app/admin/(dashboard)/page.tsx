@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth";
 import { getDashboardSummary } from "@/lib/bookings";
 import { OverviewClient } from "@/components/admin/OverviewClient";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Overview · Admin",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t("Përmbledhje · Admin", "Overview · Admin"), robots: { index: false, follow: false } };
+}
 
 export default async function AdminOverviewPage() {
   const session = await getAdminSession();

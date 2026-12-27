@@ -102,6 +102,14 @@ Every business has its own private workspace; the signed-in account only ever se
 | `/admin/login` | Owner sign-in |
 | `/admin`, `/admin/appointments`, `/admin/services`, `/admin/staff`, `/admin/gallery`, `/admin/website`, `/admin/testimonials` | Private dashboard |
 
+### Languages (Albanian & English)
+
+The whole interface is bilingual and **Albanian (`sq`) is the default language** — both the public websites and the admin dashboard (including the sign-in page, forms, validation messages and API errors). A compact **SQ / EN** switcher appears in the site header, the 404 page, the admin sign-in page and the admin sidebar/header; choosing a language stores it in the `sf_lang` cookie (`sq` or `en`, 1 year, `SameSite=Lax`) and reloads the page, so the choice follows the visitor across the public site and the dashboard.
+
+- Server components read the cookie through `getI18n()` (`src/lib/i18n-server.ts`); client components use `useT()` / `useLang()` from `src/components/LangProvider.tsx`. Translations are colocated with the UI as `t("Shqip", "English")` pairs, and API error messages are translated on the server (`src/lib/api.ts`, `src/lib/i18n-messages.ts`) so they arrive already localised.
+- Dates, weekdays, durations and prices are formatted for the active language in `src/lib/format.ts`.
+- Seeded demo *business content* (business names/descriptions, service names, staff names/bios, review quotes) is stored in the database in English because owners edit it per business in the dashboard; it is translated only if the owner rewrites it. Interface chrome around it follows the selected language.
+
 ---
 
 ## How multi-business isolation works
@@ -174,6 +182,7 @@ src/
   components/
     site/                SiteHeader, SiteFooter, ServiceCatalog, GalleryGrid, BookingWizard, BookingManager, ManageLookup
     admin/               AdminShell, OverviewClient, AppointmentsClient, AppointmentModal, ServicesClient, StaffClient, GalleryClient, WebsiteClient, TestimonialsClient, LoginForm, ui
+    LangProvider.tsx, LangSwitcher.tsx   client language context (useT / useLang) and the SQ / EN switcher
   lib/
     schema.ts            SQL schema (businesses, users, sessions, business_hours, closed_dates, categories, services, staff, staff_hours, staff_breaks, staff_time_off, staff_services, gallery, testimonials, bookings, reschedule_requests, media)
     db.ts                getDb(), transactions, auto schema + first-run seed
@@ -183,6 +192,7 @@ src/
     api.ts               JSON response helpers and error mapping
     media.ts             image upload validation (magic bytes, size) + storage
     businesses.ts, mappers.ts, types.ts, theme.ts, validation.ts, format.ts, ids.ts
+    i18n.ts, i18n-server.ts, i18n-messages.ts   Albanian/English dictionary, cookie-based language resolution, server error translations
     seed.ts, seed-data.ts demo businesses and createBusinessFromConfig()
   public/images/         demo photography (webp) used by seed data
   data/salonflow.db      SQLite database (git-ignored; recreated with npm run db:reset)
@@ -239,7 +249,7 @@ Sign in at `/admin/login` → **Website**. Everything on the public site can be 
 ## Testing
 
 ```bash
-npm test               # booking engine + admin module + isolation (42 tests, temp DB, no server needed)
+npm test               # booking engine + admin module + isolation (43 tests, temp DB, no server needed)
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint
 npm run build          # production build
@@ -249,7 +259,7 @@ npm run build          # production build
 
 ### HTTP end-to-end suite
 
-`scripts/e2e.mjs` drives the real running app over HTTP (41 checks): storefront pages for both businesses, unauthenticated redirects/401s, availability and booking APIs, double-booking, confirmation page and token isolation, lookups, reschedule requests, admin login (cookie flags, open-redirect protection), every dashboard page, appointment actions (confirm/reject/approve/cancel/complete/reschedule), image upload and media serving, website customisation going live on the public site, schedule rules, services/categories/staff/gallery/reviews CRUD, cross-tenant attack attempts (all rejected and verifiable in the DB), logout invalidation and rate limiting.
+`scripts/e2e.mjs` drives the real running app over HTTP (42 checks): language defaults (Albanian by default, `sf_lang=en` switches to English), storefront pages for both businesses, unauthenticated redirects/401s, availability and booking APIs, double-booking, confirmation page and token isolation, lookups, reschedule requests, admin login (cookie flags, open-redirect protection), every dashboard page, appointment actions (confirm/reject/approve/cancel/complete/reschedule), image upload and media serving, website customisation going live on the public site, schedule rules, services/categories/staff/gallery/reviews CRUD, cross-tenant attack attempts (all rejected and verifiable in the DB), logout invalidation and rate limiting. Checks that assert English copy send an `sf_lang=en` cookie; the language check verifies the Albanian default without it.
 
 Always run it against a **disposable database**:
 

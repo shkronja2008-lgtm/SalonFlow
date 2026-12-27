@@ -5,11 +5,13 @@ import { getBusinessBySlug, getServiceById } from "@/lib/businesses";
 import { getBookingByToken } from "@/lib/bookings";
 import { BookingManager } from "@/components/site/BookingManager";
 import { IconAlert, IconArrowRight } from "@/components/icons";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: "Manage Booking", robots: { index: false, follow: false } };
+  const { t } = await getI18n();
+  return { title: t("Menaxho rezervimin", "Manage Booking"), robots: { index: false, follow: false } };
 }
 
 export default async function ManageBookingPage({
@@ -18,6 +20,7 @@ export default async function ManageBookingPage({
   params: Promise<{ slug: string; token: string }>;
 }) {
   const { slug, token } = await params;
+  const { t } = await getI18n();
   const business = getBusinessBySlug(slug);
   if (!business) notFound();
   const base = `/b/${business.slug}`;
@@ -34,17 +37,19 @@ export default async function ManageBookingPage({
             >
               <IconAlert className="h-6 w-6" />
             </span>
-            <h1 className="site-heading mt-5 text-[2rem]">Booking link not found</h1>
+            <h1 className="site-heading mt-5 text-[2rem]">{t("Lidhja e rezervimit nuk u gjet", "Booking link not found")}</h1>
             <p className="mt-3 text-sm leading-relaxed site-muted">
-              This management link is invalid or has expired. If you have your booking reference and the email you
-              booked with, you can find your booking below.
+              {t(
+                "Kjo lidhje menaxhimi është e pavlefshme ose ka skaduar. Nëse keni referencën e rezervimit dhe emailin me të cilin rezervuat, mund ta gjeni rezervimin më poshtë.",
+                "This management link is invalid or has expired. If you have your booking reference and the email you booked with, you can find your booking below.",
+              )}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2.5">
               <Link href={`${base}/manage`} className="site-btn site-btn-primary site-btn-sm">
-                Find my booking <IconArrowRight className="h-3.5 w-3.5" />
+                {t("Gjej rezervimin tim", "Find my booking")} <IconArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link href={base} className="site-btn site-btn-outline site-btn-sm">
-                Back to website
+                {t("Kthehu te faqja", "Back to website")}
               </Link>
             </div>
           </div>
@@ -61,13 +66,20 @@ export default async function ManageBookingPage({
       <section className="border-b border-[var(--_line)]" style={{ backgroundColor: "var(--brand-surface)" }}>
         <div className="site-container py-10 sm:py-14">
           <Link href={base} className="text-xs font-bold tracking-[0.06em] site-muted hover:underline">
-            ← Back to {business.name}
+            ← {t("Kthehu te", "Back to")} {business.name}
           </Link>
-          <p className="site-eyebrow mt-5">Manage your booking</p>
-          <h1 className="site-heading mt-3 text-[2.4rem] sm:text-[3rem]">Your appointment details</h1>
+          <p className="site-eyebrow mt-5">{t("Menaxho rezervimin tënd", "Manage your booking")}</p>
+          <h1 className="site-heading mt-3 text-[2.4rem] sm:text-[3rem]">{t("Detajet e takimit tuaj", "Your appointment details")}</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed site-muted">
-            Check your appointment, request another date or time, or cancel. Changes are sent straight to{" "}
-            {business.name}. Keep this private link to yourself — anyone with it can manage this booking.
+            {t(
+              "Kontrolloni takimin, kërkoni një datë ose orar tjetër, ose anuloni. Ndryshimet dërgohen drejtpërdrejt te",
+              "Check your appointment, request another date or time, or cancel. Changes are sent straight to",
+            )}{" "}
+            {business.name}.{" "}
+            {t(
+              "Mbani këtë lidhje private për vete — kushdo që e ka mund ta menaxhojë këtë rezervim.",
+              "Keep this private link to yourself — anyone with it can manage this booking.",
+            )}
           </p>
         </div>
       </section>

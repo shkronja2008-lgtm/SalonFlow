@@ -15,17 +15,11 @@ import {
   Toggle,
 } from "@/components/admin/ui";
 import { IconCheck, IconPencil, IconPlus, IconStar, IconTrash } from "@/components/icons";
+import { useT } from "@/components/LangProvider";
 import type { Testimonial } from "@/lib/types";
 
-const RATING_OPTIONS: { value: number; label: string }[] = [
-  { value: 5, label: "5 — Excellent" },
-  { value: 4, label: "4 — Very good" },
-  { value: 3, label: "3 — Good" },
-  { value: 2, label: "2 — Fair" },
-  { value: 1, label: "1 — Poor" },
-];
-
 export function TestimonialsClient({ items }: { items: Testimonial[] }) {
+  const t = useT();
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -52,8 +46,8 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
     }
     afterChange(
       next
-        ? `“${item.authorName}” is now shown on your website.`
-        : `“${item.authorName}” is hidden from your website.`,
+        ? t(`“${item.authorName}” tani shfaqet në faqen tuaj.`, `“${item.authorName}” is now shown on your website.`)
+        : t(`“${item.authorName}” u fsheh nga faqja juaj.`, `“${item.authorName}” is hidden from your website.`),
     );
   };
 
@@ -67,18 +61,21 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
       return;
     }
     setConfirmItem(null);
-    afterChange(`Removed the review from “${item.authorName}”.`);
+    afterChange(t(`Vlerësimi nga “${item.authorName}” u hoq.`, `Removed the review from “${item.authorName}”.`));
   };
 
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow="Reviews"
-        title="Customer reviews"
-        description="Share kind words from your clients on your homepage and About page. Hidden reviews stay saved but never appear on your website."
+        eyebrow={t("Vlerësimet", "Reviews")}
+        title={t("Vlerësimet e klientëve", "Customer reviews")}
+        description={t(
+          "Shpërndani fjalë të mira nga klientët tuaj në ballinë dhe në faqen Rreth nesh. Vlerësimet e fshehura ruhen por nuk shfaqen kurrë në faqen tuaj.",
+          "Share kind words from your clients on your homepage and About page. Hidden reviews stay saved but never appear on your website.",
+        )}
         actions={
           <button type="button" className="admin-btn admin-btn-primary" onClick={() => setModal({ item: null })}>
-            <IconPlus className="h-4 w-4" /> Add review
+            <IconPlus className="h-4 w-4" /> {t("Shto vlerësim", "Add review")}
           </button>
         }
       />
@@ -90,11 +87,14 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
         <div className="admin-card">
           <EmptyState
             icon={<IconStar className="h-5 w-5" />}
-            title="No reviews yet"
-            description="Add kind words from your clients to build trust on your website."
+            title={t("Ende pa vlerësime", "No reviews yet")}
+            description={t(
+              "Shtoni fjalë të mira nga klientët tuaj për të ndërtuar besim në faqen tuaj.",
+              "Add kind words from your clients to build trust on your website.",
+            )}
             action={
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => setModal({ item: null })}>
-                <IconPlus className="h-4 w-4" /> Add review
+                <IconPlus className="h-4 w-4" /> {t("Shto vlerësim", "Add review")}
               </button>
             }
           />
@@ -111,7 +111,7 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
                 <div className="flex items-center gap-1.5">
                   {item.isDemo ? <DemoBadge label="Demo" /> : null}
                   <span className={`admin-badge ${item.isActive ? "status-confirmed" : "status-cancelled"}`}>
-                    {item.isActive ? "Visible" : "Hidden"}
+                    {item.isActive ? t("E dukshme", "Visible") : t("E fshehur", "Hidden")}
                   </span>
                 </div>
               </div>
@@ -136,7 +136,7 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
                     type="button"
                     onClick={() => setModal({ item })}
                     className="admin-btn admin-btn-ghost admin-btn-sm"
-                    aria-label={`Edit review by ${item.authorName}`}
+                    aria-label={t(`Ndrysho vlerësimin nga ${item.authorName}`, `Edit review by ${item.authorName}`)}
                   >
                     <IconPencil className="h-3.5 w-3.5" />
                   </button>
@@ -147,7 +147,7 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
                       setConfirmItem(item);
                     }}
                     className="admin-btn admin-btn-ghost admin-btn-sm !text-danger"
-                    aria-label={`Delete review by ${item.authorName}`}
+                    aria-label={t(`Fshij vlerësimin nga ${item.authorName}`, `Delete review by ${item.authorName}`)}
                   >
                     <IconTrash className="h-3.5 w-3.5" />
                   </button>
@@ -156,12 +156,12 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
 
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-linen/70 px-3 py-2">
                 <span className="text-xs font-semibold text-ink-soft">
-                  {item.isActive ? "Shown on website" : "Hidden from website"}
+                  {item.isActive ? t("Shfaqet në faqe", "Shown on website") : t("E fshehur nga faqja", "Hidden from website")}
                 </span>
                 <Toggle
                   checked={item.isActive}
                   onChange={(next) => void toggleActive(item, next)}
-                  label={`Show review by ${item.authorName} on website`}
+                  label={t(`Shfaq vlerësimin e ${item.authorName} në faqe`, `Show review by ${item.authorName} on website`)}
                   disabled={toggleBusyId === item.id}
                 />
               </div>
@@ -171,8 +171,10 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
       )}
 
       <p className="text-xs leading-relaxed text-taupe">
-        Reviews marked “Demo” were created by the seed script. New reviews you add are stored as real data and are never
-        marked as demo.
+        {t(
+          "Vlerësimet e shënuara “Demo” u krijuan nga skripti i mbjelljes. Vlerësimet e reja që shtoni ju ruhen si të dhëna reale dhe nuk shënohen kurrë si demo.",
+          "Reviews marked “Demo” were created by the seed script. New reviews you add are stored as real data and are never marked as demo.",
+        )}
       </p>
 
       {modal ? (
@@ -189,9 +191,12 @@ export function TestimonialsClient({ items }: { items: Testimonial[] }) {
 
       {confirmItem ? (
         <ConfirmDialog
-          title={`Delete the review from “${confirmItem.authorName}”?`}
-          message="The review is permanently removed and disappears from your website immediately. This cannot be undone."
-          confirmLabel="Delete review"
+          title={t(`Të fshihet vlerësimi nga “${confirmItem.authorName}”?`, `Delete the review from “${confirmItem.authorName}”?`)}
+          message={t(
+            "Vlerësimi hiqet përgjithmonë dhe zhduket menjëherë nga faqja juaj. Ky veprim nuk mund të kthehet pas.",
+            "The review is permanently removed and disappears from your website immediately. This cannot be undone.",
+          )}
+          confirmLabel={t("Fshij vlerësimin", "Delete review")}
           loading={confirmBusy}
           error={confirmError}
           onCancel={() => {
@@ -214,6 +219,14 @@ function TestimonialFormModal({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const t = useT();
+  const ratingOptions: { value: number; label: string }[] = [
+    { value: 5, label: t("5 — Shkëlqyer", "5 — Excellent") },
+    { value: 4, label: t("4 — Shumë mirë", "4 — Very good") },
+    { value: 3, label: t("3 — Mirë", "3 — Good") },
+    { value: 2, label: t("2 — Në rregull", "2 — Fair") },
+    { value: 1, label: t("1 — Dobët", "1 — Poor") },
+  ];
   const [authorName, setAuthorName] = useState(item?.authorName ?? "");
   const [context, setContext] = useState(item?.context ?? "");
   const [quote, setQuote] = useState(item?.quote ?? "");
@@ -227,8 +240,8 @@ function TestimonialFormModal({
     event.preventDefault();
     setMessage(null);
     const next: Record<string, string> = {};
-    if (authorName.trim().length < 2) next.authorName = "Enter the customer's name.";
-    if (quote.trim().length < 10) next.quote = "Testimonial must be at least 10 characters.";
+    if (authorName.trim().length < 2) next.authorName = t("Shkruani emrin e klientit.", "Enter the customer's name.");
+    if (quote.trim().length < 10) next.quote = t("Vlerësimi duhet të ketë të paktën 10 karaktere.", "Testimonial must be at least 10 characters.");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -251,25 +264,28 @@ function TestimonialFormModal({
     }
     onSaved(
       item
-        ? `Updated the review from “${payload.authorName}”.`
-        : `Added a review from “${payload.authorName}”.`,
+        ? t(`Vlerësimi nga “${payload.authorName}” u përditësua.`, `Updated the review from “${payload.authorName}”.`)
+        : t(`U shtua një vlerësim nga “${payload.authorName}”.`, `Added a review from “${payload.authorName}”.`),
     );
   };
 
   return (
     <Modal
-      title={item ? "Edit review" : "Add a customer review"}
-      subtitle="Shown on your homepage and About page when switched on."
+      title={item ? t("Ndrysho vlerësimin", "Edit review") : t("Shto një vlerësim klienti", "Add a customer review")}
+      subtitle={t(
+        "Shfaqet në ballinë dhe në faqen Rreth nesh kur është e aktivizuar.",
+        "Shown on your homepage and About page when switched on.",
+      )}
       onClose={() => {
         if (!saving) onClose();
       }}
       footer={
         <>
           <button type="button" className="admin-btn admin-btn-secondary" onClick={onClose} disabled={saving}>
-            Cancel
+            {t("Anulo", "Cancel")}
           </button>
           <button type="submit" form="testimonial-form" className="admin-btn admin-btn-primary" disabled={saving}>
-            {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {item ? "Save changes" : "Add review"}
+            {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />} {item ? t("Ruaj ndryshimet", "Save changes") : t("Shto vlerësimin", "Add review")}
           </button>
         </>
       }
@@ -277,19 +293,24 @@ function TestimonialFormModal({
       <form id="testimonial-form" onSubmit={submit} noValidate className="space-y-4">
         {message ? <Alert tone="error">{message}</Alert> : null}
         {item?.isDemo ? (
-          <Alert tone="info">This is demo data created by the seed script. Saving your changes keeps it marked as demo.</Alert>
+          <Alert tone="info">
+            {t(
+              "Këto janë të dhëna demo të krijuara nga skripti i mbjelljes. Ruajtja e ndryshimeve tuaja e mban të shënuar si demo.",
+              "This is demo data created by the seed script. Saving your changes keeps it marked as demo.",
+            )}
+          </Alert>
         ) : null}
 
         <div>
           <label htmlFor="review-author" className="admin-label">
-            Customer name <span className="text-danger">*</span>
+            {t("Emri i klientit", "Customer name")} <span className="text-danger">*</span>
           </label>
           <input
             id="review-author"
             value={authorName}
             onChange={(event) => setAuthorName(event.target.value)}
             className="admin-input"
-            placeholder="e.g. Elsa M."
+            placeholder={t("p.sh. Elsa M.", "e.g. Elsa M.")}
             maxLength={80}
             aria-invalid={Boolean(errors.authorName)}
           />
@@ -298,24 +319,29 @@ function TestimonialFormModal({
 
         <div>
           <label htmlFor="review-context" className="admin-label">
-            Context <span className="font-medium text-taupe">(optional)</span>
+            {t("Konteksti", "Context")} <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
           </label>
           <input
             id="review-context"
             value={context}
             onChange={(event) => setContext(event.target.value)}
             className="admin-input"
-            placeholder="e.g. Gel manicure · March 2026"
+            placeholder={t("p.sh. Manikyr gel · Mars 2026", "e.g. Gel manicure · March 2026")}
             maxLength={80}
             aria-invalid={Boolean(errors.context)}
           />
           {errors.context ? <p className="admin-field-error">{errors.context}</p> : null}
-          <p className="admin-hint">Service received or time period — shown under the customer’s name.</p>
+          <p className="admin-hint">
+            {t(
+              "Shërbimi i marrë ose periudha kohore — shfaqet nën emrin e klientit.",
+              "Service received or time period — shown under the customer’s name.",
+            )}
+          </p>
         </div>
 
         <div>
           <label htmlFor="review-rating" className="admin-label">
-            Rating <span className="text-danger">*</span>
+            {t("Vlerësimi", "Rating")} <span className="text-danger">*</span>
           </label>
           <div className="flex items-center gap-3">
             <select
@@ -325,7 +351,7 @@ function TestimonialFormModal({
               className="admin-input"
               aria-invalid={Boolean(errors.rating)}
             >
-              {RATING_OPTIONS.map((option) => (
+              {ratingOptions.map((option) => (
                 <option key={option.value} value={String(option.value)}>
                   {option.label}
                 </option>
@@ -338,7 +364,7 @@ function TestimonialFormModal({
 
         <div>
           <label htmlFor="review-quote" className="admin-label">
-            Review <span className="text-danger">*</span>
+            {t("Vlerësimi", "Review")} <span className="text-danger">*</span>
           </label>
           <textarea
             id="review-quote"
@@ -346,20 +372,22 @@ function TestimonialFormModal({
             onChange={(event) => setQuote(event.target.value)}
             className="admin-input min-h-[7rem] leading-relaxed"
             rows={4}
-            placeholder="What did the customer love about their visit?"
+            placeholder={t("Çfarë i pëlqeu klientit në vizitën e tij?", "What did the customer love about their visit?")}
             maxLength={600}
             aria-invalid={Boolean(errors.quote)}
           />
           {errors.quote ? <p className="admin-field-error">{errors.quote}</p> : null}
-          <p className="admin-hint">{quote.length}/600 characters</p>
+          <p className="admin-hint">{quote.length}/600 {t("karaktere", "characters")}</p>
         </div>
 
         <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-linen/70 px-3 py-2.5">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-ink">Show on website</p>
-            <p className="text-xs text-taupe">{isActive ? "Visible to customers." : "Saved but hidden from your website."}</p>
+            <p className="text-sm font-bold text-ink">{t("Shfaq në faqe", "Show on website")}</p>
+            <p className="text-xs text-taupe">
+              {isActive ? t("E dukshme për klientët.", "Visible to customers.") : t("E ruajtur por e fshehur nga faqja juaj.", "Saved but hidden from your website.")}
+            </p>
           </div>
-          <Toggle checked={isActive} onChange={setIsActive} label="Show review on website" />
+          <Toggle checked={isActive} onChange={setIsActive} label={t("Shfaq vlerësimin në faqe", "Show review on website")} />
         </div>
       </form>
     </Modal>

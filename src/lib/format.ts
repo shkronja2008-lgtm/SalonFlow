@@ -1,3 +1,5 @@
+import { intlLocale, type Lang } from "./i18n.ts";
+
 export const WEEKDAYS = [
   { value: 1, label: "Monday", short: "Mon" },
   { value: 2, label: "Tuesday", short: "Tue" },
@@ -8,20 +10,39 @@ export const WEEKDAYS = [
   { value: 0, label: "Sunday", short: "Sun" },
 ] as const;
 
+const WEEKDAYS_SQ = [
+  { value: 1, label: "E hënë", short: "Hën" },
+  { value: 2, label: "E martë", short: "Mar" },
+  { value: 3, label: "E mërkurë", short: "Mër" },
+  { value: 4, label: "E enjte", short: "Enj" },
+  { value: 5, label: "E premte", short: "Pre" },
+  { value: 6, label: "E shtunë", short: "Sht" },
+  { value: 0, label: "E diel", short: "Die" },
+] as const;
+
 export const CALENDAR_WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const CALENDAR_WEEKDAYS_SQ = ["Hën", "Mar", "Mër", "Enj", "Pre", "Sht", "Die"] as const;
 
-export function dayLabel(dayOfWeek: number): string {
-  return WEEKDAYS.find((day) => day.value === dayOfWeek)?.label ?? "";
+export function weekdaysFor(lang: Lang = "en") {
+  return lang === "sq" ? WEEKDAYS_SQ : WEEKDAYS;
 }
 
-export function dayShort(dayOfWeek: number): string {
-  return WEEKDAYS.find((day) => day.value === dayOfWeek)?.short ?? "";
+export function calendarWeekdays(lang: Lang = "en"): readonly string[] {
+  return lang === "sq" ? CALENDAR_WEEKDAYS_SQ : CALENDAR_WEEKDAYS;
 }
 
-export function formatMoney(cents: number, currency = "EUR"): string {
+export function dayLabel(dayOfWeek: number, lang: Lang = "en"): string {
+  return weekdaysFor(lang).find((day) => day.value === dayOfWeek)?.label ?? "";
+}
+
+export function dayShort(dayOfWeek: number, lang: Lang = "en"): string {
+  return weekdaysFor(lang).find((day) => day.value === dayOfWeek)?.short ?? "";
+}
+
+export function formatMoney(cents: number, currency = "EUR", lang: Lang = "en"): string {
   const whole = cents % 100 === 0;
   try {
-    return new Intl.NumberFormat("en-IE", {
+    return new Intl.NumberFormat(lang === "sq" ? "sq-AL" : "en-IE", {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",
@@ -37,12 +58,13 @@ export function centsToInput(cents: number): string {
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
 }
 
-export function formatDuration(minutes: number): string {
+export function formatDuration(minutes: number, lang: Lang = "en"): string {
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (rest === 0) return `${hours} h`;
-  return `${hours} h ${rest} min`;
+  const hourUnit = lang === "sq" ? "orë" : "h";
+  if (rest === 0) return `${hours} ${hourUnit}`;
+  return `${hours} ${hourUnit} ${rest} min`;
 }
 
 export function timeToMinutes(time: string): number {
@@ -130,8 +152,8 @@ export function monthMatrix(year: number, monthIndex: number): string[][] {
   return weeks;
 }
 
-export function formatDateLong(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatDateLong(iso: string, lang: Lang = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -140,8 +162,8 @@ export function formatDateLong(iso: string): string {
   }).format(isoToUTCDate(iso));
 }
 
-export function formatDateMedium(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatDateMedium(iso: string, lang: Lang = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -149,26 +171,26 @@ export function formatDateMedium(iso: string): string {
   }).format(isoToUTCDate(iso));
 }
 
-export function formatDateShort(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatDateShort(iso: string, lang: Lang = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
   }).format(isoToUTCDate(iso));
 }
 
-export function formatMonthYear(year: number, monthIndex: number): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatMonthYear(year: number, monthIndex: number, lang: Lang = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, monthIndex, 1)));
 }
 
-export function formatDateTimeStamp(iso: string): string {
+export function formatDateTimeStamp(iso: string, lang: Lang = "en"): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale(lang), {
     day: "numeric",
     month: "short",
     year: "numeric",

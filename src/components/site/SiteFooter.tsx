@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { dayShort, nowInTimeZone, phoneHref } from "@/lib/format";
+import { getI18n } from "@/lib/i18n-server";
 import type { Business, BusinessHours } from "@/lib/types";
 import {
   IconClock,
@@ -15,7 +16,8 @@ function formatTime(time: string): string {
   return minutes === "00" ? hours : time;
 }
 
-export function SiteFooter({ business, hours }: { business: Business; hours: BusinessHours[] }) {
+export async function SiteFooter({ business, hours }: { business: Business; hours: BusinessHours[] }) {
+  const { lang, t } = await getI18n();
   const base = `/b/${business.slug}`;
   const todayDow = nowInTimeZone(business.timezone).dayOfWeek;
   const year = new Date().getFullYear();
@@ -29,7 +31,7 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
     <footer className="site-footer mt-auto">
       <div className="site-container grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.25fr_0.65fr_1fr_1.1fr] lg:gap-8">
         <div>
-          <Link href={base} className="flex items-center gap-3" aria-label={`${business.name} — home`}>
+          <Link href={base} className="flex items-center gap-3" aria-label={`${business.name} — ${t("kryefaqja", "home")}`}>
             {business.logoImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -56,7 +58,7 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
           <p className="mt-4 max-w-xs text-sm leading-relaxed site-muted">{business.tagline}</p>
           {business.isDemo ? (
             <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-[var(--_line)] px-3 py-1 text-[0.68rem] font-bold tracking-[0.1em] uppercase site-muted">
-              Demo website · sample content
+              {t("Faqe demo · përmbajtje shembull", "Demo website · sample content")}
             </p>
           ) : null}
           {socials.length > 0 ? (
@@ -78,36 +80,36 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
         </div>
 
         <div>
-          <h2 className="text-[0.7rem] font-bold tracking-[0.18em] uppercase site-muted">Explore</h2>
+          <h2 className="text-[0.7rem] font-bold tracking-[0.18em] uppercase site-muted">{t("Eksploro", "Explore")}</h2>
           <ul className="mt-4 space-y-2.5 text-sm font-semibold">
             <li>
               <Link href={base} className="hover:underline">
-                Home
+                {t("Kryefaqja", "Home")}
               </Link>
             </li>
             <li>
               <Link href={`${base}/services`} className="hover:underline">
-                Services & prices
+                {t("Shërbimet dhe çmimet", "Services & prices")}
               </Link>
             </li>
             <li>
               <Link href={`${base}/gallery`} className="hover:underline">
-                Our work
+                {t("Punimet tona", "Our work")}
               </Link>
             </li>
             <li>
               <Link href={`${base}/about`} className="hover:underline">
-                About & team
+                {t("Rreth nesh dhe ekipi", "About & team")}
               </Link>
             </li>
             <li>
               <Link href={`${base}/book`} className="hover:underline">
-                Book an appointment
+                {t("Rezervo termin", "Book an appointment")}
               </Link>
             </li>
             <li>
               <Link href={`${base}/manage`} className="hover:underline">
-                Manage a booking
+                {t("Menaxho rezervimin", "Manage a booking")}
               </Link>
             </li>
           </ul>
@@ -115,7 +117,7 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
 
         <div>
           <h2 className="flex items-center gap-2 text-[0.7rem] font-bold tracking-[0.18em] uppercase site-muted">
-            <IconClock className="h-3.5 w-3.5" /> Opening hours
+            <IconClock className="h-3.5 w-3.5" /> {t("Orari i punës", "Opening hours")}
           </h2>
           <ul className="mt-4 space-y-1.5 text-sm">
             {hours.map((entry) => {
@@ -125,10 +127,10 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
                   key={entry.dayOfWeek}
                   className={`flex items-center justify-between gap-3 px-2.5 py-1.5 ${isToday ? "site-today" : ""}`}
                 >
-                  <span className={isToday ? "font-bold" : "site-muted"}>{dayShort(entry.dayOfWeek)}</span>
+                  <span className={isToday ? "font-bold" : "site-muted"}>{dayShort(entry.dayOfWeek, lang)}</span>
                   <span className={isToday ? "font-bold" : ""}>
                     {entry.isClosed
-                      ? "Closed"
+                      ? t("Mbyllur", "Closed")
                       : `${formatTime(entry.openTime)} – ${formatTime(entry.closeTime)}`}
                   </span>
                 </li>
@@ -138,7 +140,7 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
         </div>
 
         <div>
-          <h2 className="text-[0.7rem] font-bold tracking-[0.18em] uppercase site-muted">Visit & contact</h2>
+          <h2 className="text-[0.7rem] font-bold tracking-[0.18em] uppercase site-muted">{t("Vizita dhe kontakti", "Visit & contact")}</h2>
           <ul className="mt-4 space-y-3 text-sm">
             <li className="flex gap-2.5">
               <IconMapPin className="mt-0.5 h-4 w-4 shrink-0 opacity-70" />
@@ -166,7 +168,7 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
           </ul>
           <div className="mt-5 flex flex-col gap-2">
             <Link href={`${base}/book`} className="site-btn site-btn-primary site-btn-sm">
-              Book an appointment
+              {t("Rezervo termin", "Book an appointment")}
             </Link>
             {business.mapsUrl ? (
               <a
@@ -175,7 +177,7 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
                 rel="noopener noreferrer"
                 className="site-btn site-btn-outline site-btn-sm"
               >
-                Open in maps
+                {t("Hap në hartë", "Open in maps")}
               </a>
             ) : null}
           </div>
@@ -185,14 +187,14 @@ export function SiteFooter({ business, hours }: { business: Business; hours: Bus
       <div className="border-t border-[var(--_line)]">
         <div className="site-container flex flex-col gap-2 py-5 text-xs site-muted sm:flex-row sm:items-center sm:justify-between">
           <span>
-            © {year} {business.name}. All rights reserved.
+            © {year} {business.name}. {t("Të gjitha të drejtat e rezervuara.", "All rights reserved.")}
           </span>
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Link href={`${base}/manage`} className="hover:underline">
-              Cancel or reschedule
+              {t("Anulo ose riplanifiko", "Cancel or reschedule")}
             </Link>
             <span>
-              Powered by{" "}
+              {t("Mundësuar nga", "Powered by")}{" "}
               <Link href="/" className="font-semibold hover:underline">
                 SalonFlow
               </Link>

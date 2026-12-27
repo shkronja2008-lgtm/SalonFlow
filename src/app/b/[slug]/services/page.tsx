@@ -5,16 +5,25 @@ import { getBusinessBySlug, getCategories, getServices, getStaff } from "@/lib/b
 import { ServiceCatalog } from "@/components/site/ServiceCatalog";
 import { IconCalendar, IconPhone } from "@/components/icons";
 import { phoneHref } from "@/lib/format";
+import { getI18n } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const business = getBusinessBySlug((await params).slug);
-  return { title: "Services & Prices", description: `Services, prices and durations at ${business?.name ?? "the studio"}.` };
+  const { t } = await getI18n();
+  return {
+    title: t("Shërbimet dhe çmimet", "Services & Prices"),
+    description: t(
+      `Shërbimet, çmimet dhe kohëzgjatjet në ${business?.name ?? "studion tonë"}.`,
+      `Services, prices and durations at ${business?.name ?? "the studio"}.`,
+    ),
+  };
 }
 
 export default async function ServicesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const { t } = await getI18n();
   const business = getBusinessBySlug(slug);
   if (!business) notFound();
 
@@ -34,23 +43,25 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
         />
         <div className="site-container relative py-14 sm:py-20">
           <div className="max-w-2xl">
-            <p className="site-eyebrow">Services & price list</p>
+            <p className="site-eyebrow">{t("Shërbimet dhe lista e çmimeve", "Services & price list")}</p>
             <h1 className="site-heading mt-4 text-[2.5rem] sm:text-[3.3rem]">
-              Everything on the menu, in one place
+              {t("Gjithçka në menu, në një vend", "Everything on the menu, in one place")}
             </h1>
             <p className="mt-4 text-[0.98rem] leading-relaxed site-muted">
-              Browse by category, check prices and durations, then book the treatment that feels right. Every
-              appointment is confirmed against real availability.
+              {t(
+                "Shfletoni sipas kategorive, kontrolloni çmimet dhe kohëzgjatjet, më pas rezervoni trajtimin që ju përshtatet. Çdo takim konfirmohet kundrejt disponueshmërisë reale.",
+                "Browse by category, check prices and durations, then book the treatment that feels right. Every appointment is confirmed against real availability.",
+              )}
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link href={`${base}/book`} className="site-btn site-btn-primary">
                 <IconCalendar className="h-4 w-4" />
-                Book an appointment
+                {t("Rezervo termin", "Book an appointment")}
               </Link>
               {business.phone ? (
                 <a href={phoneHref(business.phone)} className="site-btn site-btn-outline">
                   <IconPhone className="h-4 w-4" />
-                  Ask a question
+                  {t("Bëni një pyetje", "Ask a question")}
                 </a>
               ) : null}
             </div>
@@ -62,9 +73,12 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
         <div className="site-container">
           {services.length === 0 ? (
             <div className="site-panel px-6 py-16 text-center">
-              <h2 className="site-heading text-2xl">The menu is being refreshed</h2>
+              <h2 className="site-heading text-2xl">{t("Menuja po përditësohet", "The menu is being refreshed")}</h2>
               <p className="mt-2 text-sm site-muted">
-                Our team is updating the service list. Please call us and we will help you choose.
+                {t(
+                  "Ekipi ynë po përditëson listën e shërbimeve. Ju lutemi na telefononi dhe do t’ju ndihmojmë të zgjidhni.",
+                  "Our team is updating the service list. Please call us and we will help you choose.",
+                )}
               </p>
             </div>
           ) : (
@@ -82,19 +96,23 @@ export default async function ServicesPage({ params }: { params: Promise<{ slug:
             style={{ backgroundColor: "var(--_tint-strong)" }}
           >
             <div>
-              <h2 className="site-heading text-[1.75rem] sm:text-[2rem]">Not sure which service to pick?</h2>
+              <h2 className="site-heading text-[1.75rem] sm:text-[2rem]">{t("Nuk jeni të sigurt cilin shërbim të zgjidhni?", "Not sure which service to pick?")}</h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed site-muted">
-                Tell us what you have in mind and we will recommend the right treatment, duration and specialist.
-                Prices are listed in {business.currency}; payment is taken at the studio.
+                {t(
+                  "Na tregoni çfarë keni në mendje dhe do t’ju rekomandojmë trajtimin, kohëzgjatjen dhe specialistin e duhur. Çmimet janë në",
+                  "Tell us what you have in mind and we will recommend the right treatment, duration and specialist. Prices are listed in",
+                )}{" "}
+                {business.currency}
+                {t("; pagesa bëhet në studio.", "; payment is taken at the studio.")}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
               <Link href={`${base}/book`} className="site-btn site-btn-primary">
-                Book an appointment
+                {t("Rezervo termin", "Book an appointment")}
               </Link>
               {business.phone ? (
                 <a href={phoneHref(business.phone)} className="site-btn site-btn-outline">
-                  Call us
+                  {t("Na telefononi", "Call us")}
                 </a>
               ) : null}
             </div>

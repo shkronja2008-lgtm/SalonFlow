@@ -2,22 +2,35 @@ import { NextResponse } from "next/server";
 import { BookingError } from "./bookings.ts";
 import { getAdminSession } from "./auth.ts";
 import { isRecord } from "./validation.ts";
+import { getLang } from "./i18n-server.ts";
+import { translateFieldErrors, translateServerMessage } from "./i18n-messages.ts";
 import type { AdminSession } from "./types.ts";
 
 export function jsonOk(data: Record<string, unknown> = {}, status = 200): NextResponse {
   return NextResponse.json({ ok: true, ...data }, { status });
 }
 
-export function jsonError(
+export async function jsonError(
   status: number,
   code: string,
   message: string,
   fieldErrors?: Record<string, string>,
-): NextResponse {
-  return NextResponse.json({ ok: false, error: { code, message, fieldErrors } }, { status });
+): Promise<NextResponse> {
+  const lang = await getLang();
+  return NextResponse.json(
+    {
+      ok: false,
+      error: {
+        code,
+        message: translateServerMessage(message, lang),
+        fieldErrors: translateFieldErrors(fieldErrors, lang),
+      },
+    },
+    { status },
+  );
 }
 
-export function handleApiError(error: unknown): NextResponse {
+export async function handleApiError(error: unknown): Promise<NextResponse> {
   if (error instanceof BookingError) {
     return jsonError(error.status, error.code, error.message, error.fieldErrors);
   }

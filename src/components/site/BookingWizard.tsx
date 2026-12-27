@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addDaysISO,
-  CALENDAR_WEEKDAYS,
+  calendarWeekdays,
   dayOfWeekISO,
   formatDateLong,
   formatDateMedium,
@@ -16,7 +16,9 @@ import {
   nowInTimeZone,
   timeToMinutes,
 } from "@/lib/format";
+import type { Lang } from "@/lib/i18n";
 import type { AvailabilitySlot } from "@/lib/types";
+import { useLang, useT } from "@/components/LangProvider";
 import {
   IconAlert,
   IconArrowRight,
@@ -104,7 +106,6 @@ interface ApiErrorShape {
 
 type StaffChoice = number | "any";
 
-const STEP_LABELS = ["Service", "Specialist", "Date", "Time", "Details", "Review"] as const;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function isValidPhoneClient(value: string): boolean {
@@ -115,7 +116,8 @@ function isValidPhoneClient(value: string): boolean {
   return digits.length >= 7 && digits.length <= 15;
 }
 
-function formatTimeLabel(time: string): string {
+function formatTimeLabel(time: string, lang: Lang = "en"): string {
+  if (lang === "sq") return time;
   const [hourText, minute] = time.split(":");
   const hour = Number(hourText);
   const suffix = hour >= 12 ? "PM" : "AM";
@@ -123,11 +125,11 @@ function formatTimeLabel(time: string): string {
   return `${display}:${minute} ${suffix}`;
 }
 
-function slotPeriod(time: string): "Morning" | "Afternoon" | "Evening" {
+function slotPeriod(time: string): "morning" | "afternoon" | "evening" {
   const minutes = timeToMinutes(time);
-  if (minutes < 12 * 60) return "Morning";
-  if (minutes < 17 * 60) return "Afternoon";
-  return "Evening";
+  if (minutes < 12 * 60) return "morning";
+  if (minutes < 17 * 60) return "afternoon";
+  return "evening";
 }
 
 export function BookingWizard({
@@ -141,6 +143,16 @@ export function BookingWizard({
   initialServiceId,
   initialStaffId,
 }: BookingWizardProps) {
+  const t = useT();
+  const lang = useLang();
+  const stepLabels = [
+    t("Shërbimi", "Service"),
+    t("Specialisti", "Specialist"),
+    t("Data", "Date"),
+    t("Ora", "Time"),
+    t("Të dhënat", "Details"),
+    t("Rishikimi", "Review"),
+  ] as const;
   const base = `/b/${slug}`;
   const closedSet = useMemo(() => new Set(closedDates), [closedDates]);
   const closedDays = useMemo(() => new Set(hours.filter((entry) => entry.isClosed).map((entry) => entry.dayOfWeek)), [hours]);
@@ -286,7 +298,10 @@ export function BookingWizard({
           | { ok: false; error: ApiErrorShape }
           | null;
         if (!response.ok || !data || !data.ok) {
-          const message = data && !data.ok ? data.error.message : "We could not load available times. Please try again.";
+          const message =
+            data && !data.ok
+              ? data.error.message
+              : t("Nuk arritëm të ngarkojmë oraret e lira. Ju lutemi provoni përsëri.", "We could not load available times. Please try again.");
           setAvailabilityResult({ key: availabilityKey, slots: [], error: message });
           return;
         }
@@ -301,11 +316,14 @@ export function BookingWizard({
         setAvailabilityResult({
           key: availabilityKey,
           slots: [],
-          error: "We could not load available times. Check your connection and try again.",
+          error: t(
+            "Nuk arritëm të ngarkojmë oraret e lira. Kontrolloni lidhjen dhe provoni përsëri.",
+            "We could not load available times. Check your connection and try again.",
+          ),
         });
       });
     return () => controller.abort();
-  }, [availabilityKey, serviceId, staffChoice, date, slug]);
+  }, [availabilityKey, serviceId, staffChoice, date, slug, t]);
 
   const chooseService = (id: number) => {
     setServiceId(id);
@@ -348,11 +366,16 @@ export function BookingWizard({
 
   const validateDetails = (): boolean => {
     const errors: Record<string, string> = {};
-    if (details.customerName.trim().length < 2) errors.customerName = "Please enter your full name.";
+    if (details.customerName.trim().length < 2)
+      errors.customerName = t("Ju lutemi shkruani emrin dhe mbiemrin tuaj.", "Please enter your full name.");
     if (!isValidPhoneClient(details.customerPhone)) {
-      errors.customerPhone = "Enter a valid phone number, e.g. +383 44 123 456.";
+      errors.customerPhone = t(
+        "Shkruani një numër telefoni të vlefshëm, p.sh. +383 44 123 456.",
+        "Enter a valid phone number, e.g. +383 44 123 456.",
+      );
     }
-    if (!EMAIL_RE.test(details.customerEmail.trim())) errors.customerEmail = "Enter a valid email address.";
+    if (!EMAIL_RE.test(details.customerEmail.trim()))
+      errors.customerEmail = t("Shkruani një adresë email të vlefshme.", "Enter a valid email address.");
     setFieldErrors((current) => {
       const next = { ...current };
       delete next.customerName;
@@ -369,7 +392,7 @@ export function BookingWizard({
     setSubmitError(null);
     if (step === 0) {
       if (!serviceId || !selectedService) {
-        setStepNotice("Please choose a service to continue.");
+        setStepNotice(t("Ju lutemi zgjidhni një shërbim për të vazhduar.", "Please choose a service to continue."));
         return;
       }
       goToStep(1);
@@ -381,7 +404,7 @@ export function BookingWizard({
     }
     if (step === 2) {
       if (!date) {
-        setStepNotice("Please choose a date for your appointment.");
+        setStepNotice(t("Ju lutemi zgjidhni një datë për takimin tuaj.", "Please choose a date for your appointment."));
         return;
       }
       goToStep(3);
@@ -389,7 +412,7 @@ export function BookingWizard({
     }
     if (step === 3) {
       if (!slot) {
-        setStepNotice("Please select an available time slot to continue.");
+        setStepNotice(t("Ju lutemi zgjidhni një orar të lirë për të vazhduar.", "Please select an available time slot to continue."));
         return;
       }
       goToStep(4);
@@ -447,7 +470,9 @@ export function BookingWizard({
       }
       setSubmitting(false);
       if (!data || data.ok) {
-        setSubmitError("Something went wrong while booking. Please try again.");
+        setSubmitError(
+          t("Diçka shkoi keq gjatë rezervimit. Ju lutemi provoni përsëri.", "Something went wrong while booking. Please try again."),
+        );
         return;
       }
       const { message, code, fieldErrors: serverFieldErrors } = data.error;
@@ -456,7 +481,7 @@ export function BookingWizard({
         setSlot(null);
         setStep(3);
         setMaxStepReached((current) => Math.max(current, 3));
-        setStepNotice(message || "That time was just taken. Please choose another slot.");
+        setStepNotice(message || t("Ai orar sapo u zë. Ju lutemi zgjidhni një orar tjetër.", "That time was just taken. Please choose another slot."));
         setRefreshTick((tick) => tick + 1);
         scrollTop();
         return;
@@ -476,15 +501,22 @@ export function BookingWizard({
           setStepNotice(serverFieldErrors.startTime);
         } else {
           setStep(4);
-          setStepNotice("Please review the highlighted details below.");
+          setStepNotice(t("Ju lutemi kontrolloni të dhënat e shënuara më poshtë.", "Please review the highlighted details below."));
         }
         scrollTop();
         return;
       }
-      setSubmitError(message || "Something went wrong while booking. Please try again.");
+      setSubmitError(
+        message || t("Diçka shkoi keq gjatë rezervimit. Ju lutemi provoni përsëri.", "Something went wrong while booking. Please try again."),
+      );
     } catch {
       setSubmitting(false);
-      setSubmitError("We could not reach the booking service. Check your connection and try again.");
+      setSubmitError(
+        t(
+          "Nuk arritëm të lidhemi me shërbimin e rezervimeve. Kontrolloni lidhjen dhe provoni përsëri.",
+          "We could not reach the booking service. Check your connection and try again.",
+        ),
+      );
     }
   };
 
@@ -516,7 +548,7 @@ export function BookingWizard({
     }
   };
 
-  const staffLabel = selectedStaff ? selectedStaff.name : "First available specialist";
+  const staffLabel = selectedStaff ? selectedStaff.name : t("Specialisti i parë i lirë", "First available specialist");
 
   // -------------------------------------------------------------------------
   // Confirmation screen
@@ -537,18 +569,24 @@ export function BookingWizard({
             <IconCheck className="h-8 w-8" />
           </span>
           <p className="mt-5 text-[0.68rem] font-bold tracking-[0.22em] uppercase" style={{ color: "var(--brand-accent)" }}>
-            {confirmed ? "Appointment confirmed" : "Request received"}
+            {confirmed ? t("Takimi u konfirmua", "Appointment confirmed") : t("Kërkesa u pranua", "Request received")}
           </p>
           <h2 className="mt-2 font-serif text-[2.2rem] leading-tight font-semibold sm:text-[2.7rem]">
-            {confirmed ? "You are booked in!" : "Thank you — almost there!"}
+            {confirmed ? t("Rezervimi u krye!", "You are booked in!") : t("Faleminderit — pothuajse gati!", "Thank you — almost there!")}
           </h2>
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/85">
             {confirmed
-              ? `Your appointment at ${business.name} is confirmed. We look forward to seeing you.`
-              : `${business.name} will review your request and confirm it shortly. Please keep your reference handy.`}
+              ? t(
+                  `Takimi juaj në ${business.name} është konfirmuar. Do të kënaqemi t’ju shohim.`,
+                  `Your appointment at ${business.name} is confirmed. We look forward to seeing you.`,
+                )
+              : t(
+                  `${business.name} do ta shqyrtojë kërkesën tuaj dhe do ta konfirmojë së shpejti. Ju lutemi mbani referencën pranë.`,
+                  `${business.name} will review your request and confirm it shortly. Please keep your reference handy.`,
+                )}
           </p>
           <div className="mt-6 rounded-2xl border border-white/20 bg-white/10 px-5 py-3">
-            <p className="text-[0.64rem] font-bold tracking-[0.18em] uppercase text-white/70">Booking reference</p>
+            <p className="text-[0.64rem] font-bold tracking-[0.18em] uppercase text-white/70">{t("Referenca e rezervimit", "Booking reference")}</p>
             <p className="mt-1 font-mono text-2xl font-bold tracking-[0.12em]">{booking.reference}</p>
           </div>
         </div>
@@ -556,41 +594,41 @@ export function BookingWizard({
         <div className="px-6 py-8 sm:px-10">
           {booking.isDemo ? (
             <p className="mb-5 rounded-xl border border-[var(--_line)] px-4 py-2.5 text-xs font-semibold site-muted">
-              This is a demo booking created for the sample salon.
+              {t("Ky është një rezervim demo i krijuar për sallonin shembull.", "This is a demo booking created for the sample salon.")}
             </p>
           ) : null}
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             <div>
-              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">Service</dt>
+              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Shërbimi", "Service")}</dt>
               <dd className="mt-1 font-semibold">{booking.serviceName}</dd>
             </div>
             <div>
-              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">Specialist</dt>
+              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Specialisti", "Specialist")}</dt>
               <dd className="mt-1 font-semibold">{booking.staffName}</dd>
             </div>
             <div>
-              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">Date</dt>
-              <dd className="mt-1 font-semibold">{formatDateLong(booking.date)}</dd>
+              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Data", "Date")}</dt>
+              <dd className="mt-1 font-semibold">{formatDateLong(booking.date, lang)}</dd>
             </div>
             <div>
-              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">Time</dt>
+              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Ora", "Time")}</dt>
               <dd className="mt-1 font-semibold">
-                {formatTimeLabel(booking.startTime)} – {formatTimeLabel(booking.endTime)}
-                <span className="ml-2 text-xs font-semibold site-muted">({formatDuration(booking.durationMinutes)})</span>
+                {formatTimeLabel(booking.startTime, lang)} – {formatTimeLabel(booking.endTime, lang)}
+                <span className="ml-2 text-xs font-semibold site-muted">({formatDuration(booking.durationMinutes, lang)})</span>
               </dd>
             </div>
             <div>
-              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">Price</dt>
+              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Çmimi", "Price")}</dt>
               <dd className="mt-1 font-semibold">
-                {formatMoney(booking.priceCents, business.currency)}
-                <span className="ml-2 text-xs font-semibold site-muted">pay at the studio</span>
+                {formatMoney(booking.priceCents, business.currency, lang)}
+                <span className="ml-2 text-xs font-semibold site-muted">{t("pagesa në studio", "pay at the studio")}</span>
               </dd>
             </div>
             <div>
-              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">Status</dt>
+              <dt className="text-[0.66rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Statusi", "Status")}</dt>
               <dd className="mt-1">
                 <span className={confirmed ? "admin-badge status-confirmed" : "admin-badge status-pending"}>
-                  {confirmed ? "Confirmed" : "Pending confirmation"}
+                  {confirmed ? t("Konfirmuar", "Confirmed") : t("Në pritje të konfirmimit", "Pending confirmation")}
                 </span>
               </dd>
             </div>
@@ -603,33 +641,35 @@ export function BookingWizard({
             <p className="flex items-start gap-2.5 text-sm leading-relaxed">
               <IconCheckCircle className="mt-0.5 h-5 w-5 shrink-0" style={{ color: "var(--brand-primary)" }} />
               <span>
-                <strong className="font-bold">Save your private management link.</strong> Use it to view this
-                appointment, cancel, or request a different date or time. For privacy, anyone with the link can manage
-                the booking, so keep it to yourself.
+                <strong className="font-bold">{t("Ruani lidhjen tuaj private të menaxhimit.", "Save your private management link.")}</strong>{" "}
+                {t(
+                  "Përdoreni për të parë këtë takim, për ta anuluar ose për të kërkuar një datë ose orar tjetër. Për privatësi, kushdo që e ka lidhjen mund ta menaxhojë rezervimin, prandaj mbajeni vetëm për vete.",
+                  "Use it to view this appointment, cancel, or request a different date or time. For privacy, anyone with the link can manage the booking, so keep it to yourself.",
+                )}
               </span>
             </p>
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link href={manageUrl} className="site-btn site-btn-primary">
-              Manage my booking
+              {t("Menaxho rezervimin tim", "Manage my booking")}
               <IconArrowRight className="h-4 w-4" />
             </Link>
             <button type="button" onClick={copyManageLink} className="site-btn site-btn-outline">
               {copied ? (
                 <>
-                  <IconCheck className="h-4 w-4" /> Link copied
+                  <IconCheck className="h-4 w-4" /> {t("Lidhja u kopjua", "Link copied")}
                 </>
               ) : (
-                "Copy management link"
+                t("Kopjo lidhjen e menaxhimit", "Copy management link")
               )}
             </button>
             <button type="button" onClick={resetWizard} className="site-btn site-btn-outline">
-              Book another appointment
+              {t("Rezervo një takim tjetër", "Book another appointment")}
             </button>
           </div>
           <p className="mt-5 text-xs leading-relaxed site-muted">
-            Need to change something right away? Call{" "}
+            {t("Duhet të ndryshoni diçka menjëherë? Telefononi", "Need to change something right away? Call")}{" "}
             {business.phone ? (
               <a href={`tel:${business.phone.replace(/\s+/g, "")}`} className="site-link">
                 {business.phone}
@@ -637,9 +677,10 @@ export function BookingWizard({
             ) : (
               business.name
             )}{" "}
-            and mention your reference <strong>{booking.reference}</strong>. You can also find this booking later via{" "}
+            {t("dhe përmendni referencën", "and mention your reference")} <strong>{booking.reference}</strong>.{" "}
+            {t("Këtë rezervim mund ta gjeni më vonë edhe te", "You can also find this booking later via")}{" "}
             <Link href={`${base}/manage`} className="site-link">
-              Manage a booking
+              {t("Menaxho rezervimin", "Manage a booking")}
             </Link>
             .
           </p>
@@ -651,28 +692,40 @@ export function BookingWizard({
   // -------------------------------------------------------------------------
   // Wizard
   // -------------------------------------------------------------------------
-  const groupedSlots = (["Morning", "Afternoon", "Evening"] as const)
+  const groupedSlots = (["morning", "afternoon", "evening"] as const)
     .map((period) => ({ period, items: availability.slots.filter((item) => slotPeriod(item.time) === period) }))
     .filter((group) => group.items.length > 0);
 
   const emptyReasonMessage = (() => {
     // Runs on every render, including the first (date still null) — only format a real date.
-    const dayLabel = date ? formatDateMedium(date) : "this date";
+    const dayLabel = date ? formatDateMedium(date, lang) : t("këtë datë", "this date");
     switch (availability.reason) {
       case "closed":
-        return "The studio is closed on this date. Please pick another day.";
+        return t("Studioja është e mbyllur në këtë datë. Ju lutemi zgjidhni një ditë tjetër.", "The studio is closed on this date. Please pick another day.");
       case "past":
-        return "This date is in the past. Please pick another day.";
+        return t("Kjo datë ka kaluar. Ju lutemi zgjidhni një ditë tjetër.", "This date is in the past. Please pick another day.");
       case "too_far":
-        return `Bookings open up to ${business.maxAdvanceDays} days ahead. Please pick an earlier date.`;
+        return t(
+          `Rezervimet hapen deri në ${business.maxAdvanceDays} ditë përpara. Ju lutemi zgjidhni një datë më të hershme.`,
+          `Bookings open up to ${business.maxAdvanceDays} days ahead. Please pick an earlier date.`,
+        );
       case "unavailable":
         return selectedStaff
-          ? `${selectedStaff.name} is not available for this service on this date. Try another date or specialist.`
-          : "No specialist is available for this service on this date. Please try another day.";
+          ? t(
+              `${selectedStaff.name} nuk ofrohet për këtë shërbim në këtë datë. Provoni një datë ose specialist tjetër.`,
+              `${selectedStaff.name} is not available for this service on this date. Try another date or specialist.`,
+            )
+          : t(
+              "Asnjë specialist nuk ofrohet për këtë shërbim në këtë datë. Ju lutemi provoni një ditë tjetër.",
+              "No specialist is available for this service on this date. Please try another day.",
+            );
       default:
         return selectedStaff
-          ? `${selectedStaff.name} has no free times on ${dayLabel}. Try another day or choose “First available”.`
-          : `No free times left on ${dayLabel}. Try another day.`;
+          ? t(
+              `${selectedStaff.name} nuk ka orare të lira më ${dayLabel}. Provoni një ditë tjetër ose zgjidhni “I pari i lirë”.`,
+              `${selectedStaff.name} has no free times on ${dayLabel}. Try another day or choose “First available”.`,
+            )
+          : t(`Nuk ka orare të lira të mbetura më ${dayLabel}. Provoni një ditë tjetër.`, `No free times left on ${dayLabel}. Try another day.`);
     }
   })();
 
@@ -682,22 +735,22 @@ export function BookingWizard({
         {/* Stepper */}
         <div className="border-b border-[var(--_line)] px-5 py-5 sm:px-7">
           <p className="text-[0.68rem] font-bold tracking-[0.18em] uppercase site-muted">
-            Step {step + 1} of {STEP_LABELS.length} · {STEP_LABELS[step]}
+            {t("Hapi", "Step")} {step + 1} {t("nga", "of")} {stepLabels.length} · {stepLabels[step]}
           </p>
-          <ol className="mt-3 flex items-center" aria-label="Booking progress">
-            {STEP_LABELS.map((label, index) => {
+          <ol className="mt-3 flex items-center" aria-label={t("Progresi i rezervimit", "Booking progress")}>
+            {stepLabels.map((label, index) => {
               const done = index < step;
               const current = index === step;
               const reachable = index < step && index <= maxStepReached;
               return (
-                <li key={label} className={`flex items-center ${index < STEP_LABELS.length - 1 ? "flex-1" : ""}`}>
+                <li key={label} className={`flex items-center ${index < stepLabels.length - 1 ? "flex-1" : ""}`}>
                   <button
                     type="button"
                     disabled={!reachable}
                     onClick={() => reachable && goToStep(index)}
                     className="flex shrink-0 items-center gap-2"
                     aria-current={current ? "step" : undefined}
-                    aria-label={`Step ${index + 1}: ${label}${done ? " (completed)" : ""}`}
+                    aria-label={`${t("Hapi", "Step")} ${index + 1}: ${label}${done ? ` (${t("përfunduar", "completed")})` : ""}`}
                   >
                     <span
                       className="site-step-dot"
@@ -718,7 +771,7 @@ export function BookingWizard({
                       {label}
                     </span>
                   </button>
-                  {index < STEP_LABELS.length - 1 ? (
+                  {index < stepLabels.length - 1 ? (
                     <span
                       aria-hidden="true"
                       className="mx-2 h-px flex-1 sm:mx-3"
@@ -746,8 +799,10 @@ export function BookingWizard({
           {/* Step 0 — Service */}
           {step === 0 ? (
             <div>
-              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">What would you like to book?</h2>
-              <p className="mt-2 text-sm site-muted">Choose one service. Duration is added to the time automatically.</p>
+              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">{t("Çfarë dëshironi të rezervoni?", "What would you like to book?")}</h2>
+              <p className="mt-2 text-sm site-muted">
+                {t("Zgjidhni një shërbim. Kohëzgjatja i shtohet orarit automatikisht.", "Choose one service. Duration is added to the time automatically.")}
+              </p>
               {fieldErrors.serviceId ? <p className="site-field-error">{fieldErrors.serviceId}</p> : null}
               <div className="mt-6 space-y-8">
                 {categoriesWithServices.map((category) => (
@@ -809,10 +864,10 @@ export function BookingWizard({
                                 {service.description}
                               </span>
                               <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold">
-                                <span>{formatMoney(service.priceCents, business.currency)}</span>
+                                <span>{formatMoney(service.priceCents, business.currency, lang)}</span>
                                 <span className="inline-flex items-center gap-1 font-semibold site-muted">
                                   <IconClock className="h-3.5 w-3.5" />
-                                  {formatDuration(service.durationMinutes)}
+                                  {formatDuration(service.durationMinutes, lang)}
                                 </span>
                               </span>
                             </span>
@@ -829,10 +884,10 @@ export function BookingWizard({
           {/* Step 1 — Specialist */}
           {step === 1 && selectedService ? (
             <div>
-              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">Who would you like to see?</h2>
+              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">{t("Kë dëshironi të shihni?", "Who would you like to see?")}</h2>
               <p className="mt-2 text-sm site-muted">
-                Pick a specialist for <strong>{selectedService.name}</strong>, or let us match you with the first
-                available expert.
+                {t("Zgjidhni një specialist për", "Pick a specialist for")} <strong>{selectedService.name}</strong>
+                {t(", ose lërini ne t’ju çojmë te eksperti i parë i lirë.", ", or let us match you with the first available expert.")}
               </p>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <label
@@ -857,9 +912,9 @@ export function BookingWizard({
                     <IconSparkles className="h-6 w-6" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-serif text-[1.25rem] leading-tight font-semibold">First available</span>
+                    <span className="block font-serif text-[1.25rem] leading-tight font-semibold">{t("I pari i lirë", "First available")}</span>
                     <span className="mt-1 block text-xs leading-relaxed site-muted">
-                      More time options — we assign the best available specialist.
+                      {t("Më shumë orare — caktojmë specialistin më të mirë të lirë.", "More time options — we assign the best available specialist.")}
                     </span>
                   </span>
                   <SelectionDot selected={staffChoice === "any"} />
@@ -906,7 +961,10 @@ export function BookingWizard({
               </div>
               {eligibleStaff.length === 0 ? (
                 <p className="mt-4 rounded-xl border border-[var(--_line)] px-4 py-3 text-sm site-muted">
-                  No specialist is currently assigned to this service. Please choose another service or call the salon.
+                  {t(
+                    "Asnjë specialist nuk është caktuar aktualisht për këtë shërbim. Ju lutemi zgjidhni një shërbim tjetër ose telefononi sallonin.",
+                    "No specialist is currently assigned to this service. Please choose another service or call the salon.",
+                  )}
                 </p>
               ) : null}
               {fieldErrors.staffId ? <p className="site-field-error mt-3">{fieldErrors.staffId}</p> : null}
@@ -916,14 +974,17 @@ export function BookingWizard({
           {/* Step 2 — Date */}
           {step === 2 && selectedService ? (
             <div>
-              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">Pick a date</h2>
+              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">{t("Zgjidhni një datë", "Pick a date")}</h2>
               <p className="mt-2 text-sm site-muted">
-                You can book up to {business.maxAdvanceDays} days ahead. Closed days are greyed out automatically.
+                {t(
+                  `Mund të rezervoni deri në ${business.maxAdvanceDays} ditë përpara. Ditët e mbyllura zbehen automatikisht.`,
+                  `You can book up to ${business.maxAdvanceDays} days ahead. Closed days are greyed out automatically.`,
+                )}
               </p>
 
               {quickDates.length > 0 ? (
                 <div className="mt-5">
-                  <p className="text-[0.68rem] font-bold tracking-[0.16em] uppercase site-muted">Next available days</p>
+                  <p className="text-[0.68rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Ditët e ardhshme të lira", "Next available days")}</p>
                   <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto pb-1">
                     {quickDates.map((iso) => {
                       const selected = date === iso;
@@ -943,7 +1004,7 @@ export function BookingWizard({
                           }
                           aria-pressed={selected}
                         >
-                          {formatDateMedium(iso)}
+                          {formatDateMedium(iso, lang)}
                         </button>
                       );
                     })}
@@ -958,26 +1019,26 @@ export function BookingWizard({
                     onClick={() => shiftMonth(-1)}
                     disabled={currentMonthIndex <= minMonthIndex}
                     className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--_line-strong)] disabled:opacity-35"
-                    aria-label="Previous month"
+                    aria-label={t("Muaji i kaluar", "Previous month")}
                   >
                     <IconChevronLeft className="h-4 w-4" />
                   </button>
                   <p className="font-serif text-xl font-semibold" aria-live="polite">
-                    {formatMonthYear(calendarMonth.year, calendarMonth.month)}
+                    {formatMonthYear(calendarMonth.year, calendarMonth.month, lang)}
                   </p>
                   <button
                     type="button"
                     onClick={() => shiftMonth(1)}
                     disabled={currentMonthIndex >= maxMonthIndex}
                     className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--_line-strong)] disabled:opacity-35"
-                    aria-label="Next month"
+                    aria-label={t("Muaji tjetër", "Next month")}
                   >
                     <IconChevronRight className="h-4 w-4" />
                   </button>
                 </div>
 
                 <div className="mt-4 grid grid-cols-7 gap-1 text-center">
-                  {CALENDAR_WEEKDAYS.map((day) => (
+                  {calendarWeekdays(lang).map((day) => (
                     <span key={day} className="py-1 text-[0.66rem] font-bold tracking-[0.08em] uppercase site-muted">
                       {day.slice(0, 2)}
                     </span>
@@ -989,7 +1050,7 @@ export function BookingWizard({
                     const selected = date === iso;
                     const isToday = iso === today;
                     const closed = closedSet.has(iso) || closedDays.has(dayOfWeekISO(iso));
-                    const label = `${formatDateLong(iso)}${closed ? ", closed" : ""}`;
+                    const label = `${formatDateLong(iso, lang)}${closed ? `, ${t("mbyllur", "closed")}` : ""}`;
                     return (
                       <button
                         key={iso}
@@ -1025,15 +1086,15 @@ export function BookingWizard({
                 <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--_line)] pt-3.5 text-xs site-muted">
                   <span className="inline-flex items-center gap-2">
                     <span className="h-3 w-3 rounded-full" style={{ boxShadow: "inset 0 0 0 1px var(--brand-primary)" }} />
-                    Today
+                    {t("Sot", "Today")}
                   </span>
                   <span className="inline-flex items-center gap-2">
                     <span className="h-3 w-3 rounded-full" style={{ backgroundColor: "var(--brand-primary)" }} />
-                    Selected
+                    {t("Zgjedhur", "Selected")}
                   </span>
                   <span className="inline-flex items-center gap-2">
                     <span className="h-3 w-3 rounded-full opacity-40" style={{ backgroundColor: "var(--brand-muted)" }} />
-                    Unavailable / closed
+                    {t("I padisponueshëm / i mbyllur", "Unavailable / closed")}
                   </span>
                 </div>
               </div>
@@ -1044,16 +1105,18 @@ export function BookingWizard({
           {/* Step 3 — Time */}
           {step === 3 && selectedService && date ? (
             <div>
-              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">Choose a time</h2>
+              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">{t("Zgjidhni një orar", "Choose a time")}</h2>
               <p className="mt-2 text-sm site-muted">
-                {formatDateLong(date)} · {selectedService.name} · {formatDuration(selectedService.durationMinutes)}
-                {selectedStaff ? ` with ${selectedStaff.name}` : " with first available specialist"}
+                {formatDateLong(date, lang)} · {selectedService.name} · {formatDuration(selectedService.durationMinutes, lang)}
+                {selectedStaff
+                  ? ` ${t("me", "with")} ${selectedStaff.name}`
+                  : ` ${t("me specialistin e parë të lirë", "with first available specialist")}`}
               </p>
 
               {availability.loading ? (
                 <div className="mt-8 flex flex-col items-center py-10 text-center" role="status" aria-live="polite">
                   <IconLoader className="h-7 w-7 animate-spin" />
-                  <p className="mt-3 text-sm font-semibold site-muted">Checking live availability…</p>
+                  <p className="mt-3 text-sm font-semibold site-muted">{t("Duke kontrolluar disponueshmërinë në kohë reale…", "Checking live availability…")}</p>
                 </div>
               ) : availability.error ? (
                 <div className="mt-6 rounded-2xl border border-[#e3b7b1] bg-[#fbf0ee] px-5 py-6 text-center">
@@ -1063,7 +1126,7 @@ export function BookingWizard({
                     onClick={() => setRefreshTick((tick) => tick + 1)}
                     className="site-btn site-btn-outline site-btn-sm mt-4"
                   >
-                    Try again
+                    {t("Provo përsëri", "Try again")}
                   </button>
                 </div>
               ) : availability.slots.length === 0 ? (
@@ -1074,11 +1137,11 @@ export function BookingWizard({
                   <p className="mt-3 text-sm font-semibold">{emptyReasonMessage}</p>
                   <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                     <button type="button" onClick={() => goToStep(2)} className="site-btn site-btn-primary site-btn-sm">
-                      Choose another date
+                      {t("Zgjidhni një datë tjetër", "Choose another date")}
                     </button>
                     {selectedStaff ? (
                       <button type="button" onClick={() => chooseStaff("any")} className="site-btn site-btn-outline site-btn-sm">
-                        Try first available
+                        {t("Provo të parin e lirë", "Try first available")}
                       </button>
                     ) : null}
                     <button
@@ -1086,7 +1149,7 @@ export function BookingWizard({
                       onClick={() => setRefreshTick((tick) => tick + 1)}
                       className="site-btn site-btn-outline site-btn-sm"
                     >
-                      Refresh times
+                      {t("Rifresko oraret", "Refresh times")}
                     </button>
                   </div>
                 </div>
@@ -1094,7 +1157,13 @@ export function BookingWizard({
                 <div className="mt-6 space-y-6">
                   {groupedSlots.map((group) => (
                     <div key={group.period}>
-                      <p className="text-[0.68rem] font-bold tracking-[0.16em] uppercase site-muted">{group.period}</p>
+                      <p className="text-[0.68rem] font-bold tracking-[0.16em] uppercase site-muted">
+                        {group.period === "morning"
+                          ? t("Paradite", "Morning")
+                          : group.period === "afternoon"
+                            ? t("Pasdite", "Afternoon")
+                            : t("Mbrëmje", "Evening")}
+                      </p>
                       <div className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-4">
                         {group.items.map((item) => {
                           const selected = slot?.time === item.time;
@@ -1124,15 +1193,18 @@ export function BookingWizard({
                   ))}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--_line)] pt-4 text-xs site-muted">
                     <span>
-                      {availability.slots.length} {availability.slots.length === 1 ? "time" : "times"} available · slots
-                      refresh in real time
+                      {availability.slots.length}{" "}
+                      {availability.slots.length === 1
+                        ? t("orar i lirë", "time available")
+                        : t("orare të lira", "times available")}{" "}
+                      · {t("oraret rifreskohen në kohë reale", "slots refresh in real time")}
                     </span>
                     <button
                       type="button"
                       onClick={() => setRefreshTick((tick) => tick + 1)}
                       className="font-bold underline underline-offset-2 hover:opacity-75"
                     >
-                      Refresh
+                      {t("Rifresko", "Refresh")}
                     </button>
                   </div>
                 </div>
@@ -1144,14 +1216,17 @@ export function BookingWizard({
           {/* Step 4 — Details */}
           {step === 4 && selectedService ? (
             <div>
-              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">Your details</h2>
+              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">{t("Të dhënat tuaja", "Your details")}</h2>
               <p className="mt-2 text-sm site-muted">
-                We only use these to manage your appointment. No account needed and no payment online.
+                {t(
+                  "Këto të dhëna i përdorim vetëm për të menaxhuar takimin tuaj. Nuk nevojitet llogari dhe as pagesë online.",
+                  "We only use these to manage your appointment. No account needed and no payment online.",
+                )}
               </p>
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="customerName" className="site-label">
-                    Full name *
+                    {t("Emri dhe mbiemri *", "Full name *")}
                   </label>
                   <input
                     id="customerName"
@@ -1160,7 +1235,7 @@ export function BookingWizard({
                     value={details.customerName}
                     onChange={(event) => setDetails((current) => ({ ...current, customerName: event.target.value }))}
                     className="site-input"
-                    placeholder="e.g. Sara Dema"
+                    placeholder={t("p.sh. Sara Dema", "e.g. Sara Dema")}
                     aria-invalid={Boolean(fieldErrors.customerName)}
                     maxLength={100}
                   />
@@ -1168,7 +1243,7 @@ export function BookingWizard({
                 </div>
                 <div>
                   <label htmlFor="customerPhone" className="site-label">
-                    Phone number *
+                    {t("Numri i telefonit *", "Phone number *")}
                   </label>
                   <input
                     id="customerPhone"
@@ -1185,7 +1260,7 @@ export function BookingWizard({
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="customerEmail" className="site-label">
-                    Email address *
+                    {t("Adresa email *", "Email address *")}
                   </label>
                   <input
                     id="customerEmail"
@@ -1202,7 +1277,8 @@ export function BookingWizard({
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="note" className="site-label">
-                    Notes for the team <span className="font-medium normal-case opacity-70">(optional)</span>
+                    {t("Shënime për ekipin", "Notes for the team")}{" "}
+                    <span className="font-medium normal-case opacity-70">{t("(opsionale)", "(optional)")}</span>
                   </label>
                   <textarea
                     id="note"
@@ -1210,7 +1286,10 @@ export function BookingWizard({
                     value={details.note}
                     onChange={(event) => setDetails((current) => ({ ...current, note: event.target.value }))}
                     className="site-input resize-y"
-                    placeholder="Inspiration, allergies, preferred colours, anything we should know…"
+                    placeholder={t(
+                      "Frymëzim, alergji, ngjyra të preferuara, çdo gjë që duhet të dimë…",
+                      "Inspiration, allergies, preferred colours, anything we should know…",
+                    )}
                     maxLength={500}
                   />
                   <p className="mt-1.5 text-right text-[0.7rem] site-muted">{details.note.length}/500</p>
@@ -1222,9 +1301,12 @@ export function BookingWizard({
           {/* Step 5 — Review */}
           {step === 5 && selectedService && date && slot ? (
             <div>
-              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">Review & confirm</h2>
+              <h2 className="site-heading text-[1.8rem] sm:text-[2.1rem]">{t("Rishikoni dhe konfirmoni", "Review & confirm")}</h2>
               <p className="mt-2 text-sm site-muted">
-                Please check the details below. You can go back to change anything before confirming.
+                {t(
+                  "Ju lutemi kontrolloni të dhënat më poshtë. Mund të ktheheni mbrapa për të ndryshuar çdo gjë para konfirmimit.",
+                  "Please check the details below. You can go back to change anything before confirming.",
+                )}
               </p>
               {submitError ? (
                 <div
@@ -1248,7 +1330,8 @@ export function BookingWizard({
                     </p>
                     <p className="mt-0.5 font-serif text-[1.35rem] leading-tight font-semibold">{selectedService.name}</p>
                     <p className="mt-1 text-xs font-semibold site-muted">
-                      {formatDuration(selectedService.durationMinutes)} · {formatMoney(selectedService.priceCents, business.currency)}
+                      {formatDuration(selectedService.durationMinutes, lang)} ·{" "}
+                      {formatMoney(selectedService.priceCents, business.currency, lang)}
                     </p>
                   </div>
                   <button
@@ -1256,12 +1339,12 @@ export function BookingWizard({
                     onClick={() => goToStep(0)}
                     className="shrink-0 text-xs font-bold underline underline-offset-2"
                   >
-                    Edit
+                    {t("Ndrysho", "Edit")}
                   </button>
                 </div>
                 <dl className="grid gap-x-6 gap-y-4 p-4 text-sm sm:grid-cols-2 sm:p-5">
                   <div>
-                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">Specialist</dt>
+                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Specialisti", "Specialist")}</dt>
                     <dd className="mt-1 flex items-center gap-1.5 font-semibold">
                       <IconUser className="h-3.5 w-3.5 opacity-60" />
                       {staffLabel}
@@ -1270,37 +1353,37 @@ export function BookingWizard({
                         onClick={() => goToStep(1)}
                         className="ml-1 text-xs font-bold underline underline-offset-2"
                       >
-                        Edit
+                        {t("Ndrysho", "Edit")}
                       </button>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">Date & time</dt>
+                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Data dhe ora", "Date & time")}</dt>
                     <dd className="mt-1 flex flex-wrap items-center gap-1.5 font-semibold">
                       <IconCalendar className="h-3.5 w-3.5 opacity-60" />
-                      {formatDateLong(date)} · {slot.time}–{slot.endTime}
+                      {formatDateLong(date, lang)} · {slot.time}–{slot.endTime}
                       <button
                         type="button"
                         onClick={() => goToStep(2)}
                         className="ml-1 text-xs font-bold underline underline-offset-2"
                       >
-                        Edit
+                        {t("Ndrysho", "Edit")}
                       </button>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">Name</dt>
+                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Emri", "Name")}</dt>
                     <dd className="mt-1 font-semibold">{details.customerName.trim()}</dd>
                     <button
                       type="button"
                       onClick={() => goToStep(4)}
                       className="mt-1 text-xs font-bold underline underline-offset-2"
                     >
-                      Edit details
+                      {t("Ndrysho të dhënat", "Edit details")}
                     </button>
                   </div>
                   <div>
-                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">Contact</dt>
+                    <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Kontakti", "Contact")}</dt>
                     <dd className="mt-1 font-semibold break-words">
                       {details.customerEmail.trim()}
                       <br />
@@ -1309,24 +1392,30 @@ export function BookingWizard({
                   </div>
                   {details.note.trim() ? (
                     <div className="sm:col-span-2">
-                      <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">Notes</dt>
+                      <dt className="text-[0.64rem] font-bold tracking-[0.16em] uppercase site-muted">{t("Shënime", "Notes")}</dt>
                       <dd className="mt-1 text-sm leading-relaxed site-muted">{details.note.trim()}</dd>
                     </div>
                   ) : null}
                 </dl>
                 <div className="flex items-center justify-between gap-4 border-t border-[var(--_line)] px-4 py-4 sm:px-5">
-                  <span className="text-sm font-semibold site-muted">Total to pay at the studio</span>
+                  <span className="text-sm font-semibold site-muted">{t("Totali për t’u paguar në studio", "Total to pay at the studio")}</span>
                   <span className="font-serif text-2xl font-semibold">
-                    {formatMoney(selectedService.priceCents, business.currency)}
+                    {formatMoney(selectedService.priceCents, business.currency, lang)}
                   </span>
                 </div>
               </div>
 
               <p className="mt-5 text-xs leading-relaxed site-muted">
                 {business.autoConfirm
-                  ? "Your appointment will be confirmed instantly."
-                  : "This salon reviews each request and confirms it shortly. You will receive a booking reference right away."}{" "}
-                Free cancellation and reschedule requests are available through your private booking link.
+                  ? t("Takimi juaj do të konfirmohet menjëherë.", "Your appointment will be confirmed instantly.")
+                  : t(
+                      "Ky sallon shqyrton çdo kërkesë dhe e konfirmon së shpejti. Referencën e rezervimit do ta merrni menjëherë.",
+                      "This salon reviews each request and confirms it shortly. You will receive a booking reference right away.",
+                    )}{" "}
+                {t(
+                  "Anulimi falas dhe kërkesat për riplanifikim ofrohen përmes lidhjes tuaj private të rezervimit.",
+                  "Free cancellation and reschedule requests are available through your private booking link.",
+                )}
               </p>
             </div>
           ) : null}
@@ -1335,12 +1424,12 @@ export function BookingWizard({
           <div className="mt-8 flex flex-col-reverse gap-3 border-t border-[var(--_line)] pt-6 sm:flex-row sm:items-center sm:justify-between">
             {step === 0 ? (
               <Link href={base} className="site-btn site-btn-outline site-btn-sm">
-                Back to website
+                {t("Kthehu te faqja", "Back to website")}
               </Link>
             ) : (
               <button type="button" onClick={goBack} className="site-btn site-btn-outline" disabled={submitting}>
                 <IconChevronLeft className="h-4 w-4" />
-                Back
+                {t("Mbrapa", "Back")}
               </button>
             )}
             <button
@@ -1352,23 +1441,23 @@ export function BookingWizard({
               {submitting ? (
                 <>
                   <IconLoader className="h-4 w-4 animate-spin" />
-                  Confirming…
+                  {t("Duke konfirmuar…", "Confirming…")}
                 </>
               ) : step === 5 ? (
                 <>
                   <IconCheck className="h-4 w-4" />
-                  Confirm booking
+                  {t("Konfirmo rezervimin", "Confirm booking")}
                 </>
               ) : step === 0 ? (
-                "Choose specialist"
+                t("Zgjidh specialistin", "Choose specialist")
               ) : step === 1 ? (
-                "Choose date"
+                t("Zgjidh datën", "Choose date")
               ) : step === 2 ? (
-                "See available times"
+                t("Shiko oraret e lira", "See available times")
               ) : step === 3 ? (
-                "Continue to details"
+                t("Vazhdo te të dhënat", "Continue to details")
               ) : (
-                "Review booking"
+                t("Rishiko rezervimin", "Review booking")
               )}
               {step < 5 && !submitting ? <IconArrowRight className="h-4 w-4" /> : null}
             </button>
@@ -1378,7 +1467,7 @@ export function BookingWizard({
 
       {/* Summary sidebar */}
       <aside className="site-card hidden p-6 lg:sticky lg:top-28 lg:block">
-        <p className="text-[0.68rem] font-bold tracking-[0.18em] uppercase site-muted">Your appointment</p>
+        <p className="text-[0.68rem] font-bold tracking-[0.18em] uppercase site-muted">{t("Takimi juaj", "Your appointment")}</p>
         <div className="mt-4 flex items-center gap-3">
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
@@ -1396,27 +1485,27 @@ export function BookingWizard({
         <div className="site-divider my-5" />
         <dl className="space-y-3.5 text-sm">
           <div>
-            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">Service</dt>
+            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">{t("Shërbimi", "Service")}</dt>
             <dd className="mt-0.5 font-semibold">
-              {selectedService ? selectedService.name : <span className="font-normal site-muted">Not chosen yet</span>}
+              {selectedService ? selectedService.name : <span className="font-normal site-muted">{t("Ende e pazgjedhur", "Not chosen yet")}</span>}
             </dd>
           </div>
           <div>
-            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">Specialist</dt>
+            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">{t("Specialisti", "Specialist")}</dt>
             <dd className="mt-0.5 font-semibold">
               {selectedService ? staffLabel : <span className="font-normal site-muted">—</span>}
             </dd>
           </div>
           <div>
-            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">Date</dt>
+            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">{t("Data", "Date")}</dt>
             <dd className="mt-0.5 font-semibold">
-              {date ? formatDateLong(date) : <span className="font-normal site-muted">Not chosen yet</span>}
+              {date ? formatDateLong(date, lang) : <span className="font-normal site-muted">{t("Ende e pazgjedhur", "Not chosen yet")}</span>}
             </dd>
           </div>
           <div>
-            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">Time</dt>
+            <dt className="text-[0.64rem] font-bold tracking-[0.14em] uppercase site-muted">{t("Ora", "Time")}</dt>
             <dd className="mt-0.5 font-semibold">
-              {slot ? `${slot.time} – ${slot.endTime}` : <span className="font-normal site-muted">Not chosen yet</span>}
+              {slot ? `${slot.time} – ${slot.endTime}` : <span className="font-normal site-muted">{t("Ende e pazgjedhur", "Not chosen yet")}</span>}
             </dd>
           </div>
         </dl>
@@ -1424,26 +1513,26 @@ export function BookingWizard({
           <>
             <div className="site-divider my-5" />
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold site-muted">Price</span>
+              <span className="text-sm font-semibold site-muted">{t("Çmimi", "Price")}</span>
               <span className="font-serif text-2xl font-semibold">
-                {formatMoney(selectedService.priceCents, business.currency)}
+                {formatMoney(selectedService.priceCents, business.currency, lang)}
               </span>
             </div>
             <p className="mt-1.5 text-xs site-muted">
-              {formatDuration(selectedService.durationMinutes)} · pay at the studio
+              {formatDuration(selectedService.durationMinutes, lang)} · {t("paguani në studio", "pay at the studio")}
             </p>
           </>
         ) : null}
         <div className="site-divider my-5" />
         <ul className="space-y-2 text-xs site-muted">
           <li className="flex items-start gap-2">
-            <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Live availability — no double bookings
+            <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t("Disponueshmëri në kohë reale — pa rezervime të dyfishta", "Live availability — no double bookings")}
           </li>
           <li className="flex items-start gap-2">
-            <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Free cancellation via your private link
+            <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t("Anulim falas përmes lidhjes tuaj private", "Free cancellation via your private link")}
           </li>
           <li className="flex items-start gap-2">
-            <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> No account or prepayment required
+            <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t("Nuk kërkohet llogari ose parapagesë", "No account or prepayment required")}
           </li>
         </ul>
       </aside>
