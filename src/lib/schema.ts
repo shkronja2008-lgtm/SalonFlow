@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS businesses (
   address TEXT NOT NULL DEFAULT '',
   city TEXT NOT NULL DEFAULT '',
   maps_url TEXT NOT NULL DEFAULT '',
+  location_lat REAL,
+  location_lng REAL,
+  location_image TEXT NOT NULL DEFAULT '',
+  location_notes TEXT NOT NULL DEFAULT '',
+  private_parking INTEGER NOT NULL DEFAULT 0,
+  private_parking_spaces INTEGER,
+  private_parking_notes TEXT NOT NULL DEFAULT '',
   instagram TEXT NOT NULL DEFAULT '',
   facebook TEXT NOT NULL DEFAULT '',
   tiktok TEXT NOT NULL DEFAULT '',
@@ -176,6 +183,26 @@ CREATE TABLE IF NOT EXISTS testimonials (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_testimonials_business ON testimonials(business_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS parking_locations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  address TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  lat REAL NOT NULL,
+  lng REAL NOT NULL,
+  price_info TEXT NOT NULL DEFAULT '',
+  is_free INTEGER NOT NULL DEFAULT 0,
+  availability TEXT NOT NULL DEFAULT '',
+  restrictions TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_parking_business ON parking_locations(business_id, sort_order);
 
 CREATE TABLE IF NOT EXISTS bookings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

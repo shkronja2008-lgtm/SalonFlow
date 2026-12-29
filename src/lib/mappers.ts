@@ -8,6 +8,7 @@ import type {
   Category,
   ClosedDate,
   GalleryItem,
+  ParkingLocation,
   RescheduleRequest,
   Service,
   Staff,
@@ -53,6 +54,13 @@ export function mapBusiness(row: Row): Business {
     address: str(row.address),
     city: str(row.city),
     mapsUrl: str(row.maps_url),
+    locationLat: row.location_lat == null ? null : num(row.location_lat),
+    locationLng: row.location_lng == null ? null : num(row.location_lng),
+    locationImage: str(row.location_image),
+    locationNotes: str(row.location_notes),
+    privateParking: bool(row.private_parking),
+    privateParkingSpaces: nullableNum(row.private_parking_spaces),
+    privateParkingNotes: str(row.private_parking_notes),
     instagram: str(row.instagram),
     facebook: str(row.facebook),
     tiktok: str(row.tiktok),
@@ -186,6 +194,27 @@ export function mapTestimonial(row: Row): Testimonial {
     isActive: bool(row.is_active),
     isDemo: bool(row.is_demo),
     sortOrder: num(row.sort_order),
+  };
+}
+
+export function mapParkingLocation(row: Row): ParkingLocation {
+  return {
+    id: num(row.id),
+    businessId: num(row.business_id),
+    name: str(row.name),
+    address: str(row.address),
+    description: str(row.description),
+    lat: num(row.lat),
+    lng: num(row.lng),
+    priceInfo: str(row.price_info),
+    isFree: bool(row.is_free),
+    availability: str(row.availability),
+    restrictions: str(row.restrictions),
+    imageUrl: str(row.image_url),
+    isDemo: bool(row.is_demo),
+    sortOrder: num(row.sort_order),
+    createdAt: str(row.created_at),
+    updatedAt: str(row.updated_at),
   };
 }
 

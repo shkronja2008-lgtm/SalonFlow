@@ -25,6 +25,13 @@ export interface Business {
   address: string;
   city: string;
   mapsUrl: string;
+  locationLat: number | null;
+  locationLng: number | null;
+  locationImage: string;
+  locationNotes: string;
+  privateParking: boolean;
+  privateParkingSpaces: number | null;
+  privateParkingNotes: string;
   instagram: string;
   facebook: string;
   tiktok: string;
@@ -142,6 +149,25 @@ export interface Testimonial {
   isActive: boolean;
   isDemo: boolean;
   sortOrder: number;
+}
+
+export interface ParkingLocation {
+  id: number;
+  businessId: number;
+  name: string;
+  address: string;
+  description: string;
+  lat: number;
+  lng: number;
+  priceInfo: string;
+  isFree: boolean;
+  availability: string;
+  restrictions: string;
+  imageUrl: string;
+  isDemo: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface RescheduleRequest {

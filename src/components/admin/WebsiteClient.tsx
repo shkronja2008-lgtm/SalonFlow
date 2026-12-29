@@ -3,13 +3,26 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { adminApi } from "@/components/admin/api";
-import { AdminPageHeader, Alert, ImageUploadField, Spinner, Toggle } from "@/components/admin/ui";
+import {
+  AdminPageHeader,
+  Alert,
+  ConfirmDialog,
+  DemoBadge,
+  EmptyState,
+  ImageUploadField,
+  Modal,
+  Spinner,
+  Toggle,
+} from "@/components/admin/ui";
 import {
   IconCheck,
   IconClock,
   IconExternalLink,
   IconGlobe,
+  IconMapPin,
   IconPalette,
+  IconParking,
+  IconPencil,
   IconPhone,
   IconPlus,
   IconSparkles,
@@ -18,13 +31,14 @@ import {
 import { formatDateMedium, formatMoney, isValidISODate, isValidTime, timeToMinutes, weekdaysFor } from "@/lib/format";
 import { useLang, useT } from "@/components/LangProvider";
 import type { Translate } from "@/lib/i18n";
-import type { Business, BusinessHours, ClosedDate } from "@/lib/types";
+import type { Business, BusinessHours, ClosedDate, ParkingLocation } from "@/lib/types";
 
 const TABS = [
   { id: "brand", labelSq: "Brandi & tema", labelEn: "Brand & theme", icon: IconPalette },
   { id: "home", labelSq: "Ballina", labelEn: "Homepage", icon: IconGlobe },
   { id: "about", labelSq: "Faqja Rreth nesh", labelEn: "About page", icon: IconSparkles },
   { id: "contact", labelSq: "Kontakti & rrjetet sociale", labelEn: "Contact & social", icon: IconPhone },
+  { id: "location", labelSq: "Lokacioni & parkingu", labelEn: "Location & parking", icon: IconMapPin },
   { id: "hours", labelSq: "Orari & rezervimet", labelEn: "Hours & booking", icon: IconClock },
 ] as const;
 
@@ -153,6 +167,7 @@ const THEME_PRESETS: {
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_RE = /^https?:\/\/\S+$/i;
+const COORDINATE_RE = /^[+-]?\d{1,3}(\.\d+)?$/;
 
 function pickerValue(hex: string): string {
   return HEX_RE.test(hex.trim()) ? hex.trim().toLowerCase() : "#000000";
@@ -189,10 +204,12 @@ export function WebsiteClient({
   business,
   hours,
   closedDates,
+  parking,
 }: {
   business: Business;
   hours: BusinessHours[];
   closedDates: ClosedDate[];
+  parking: ParkingLocation[];
 }) {
   const t = useT();
   const [tab, setTab] = useState<TabId>("brand");
@@ -260,6 +277,7 @@ export function WebsiteClient({
         {tab === "home" ? <HomeTab business={business} /> : null}
         {tab === "about" ? <AboutTab business={business} /> : null}
         {tab === "contact" ? <ContactTab business={business} /> : null}
+        {tab === "location" ? <LocationTab business={business} parking={parking} /> : null}
         {tab === "hours" ? <HoursTab business={business} hours={hours} closedDates={closedDates} /> : null}
       </div>
     </div>
@@ -1550,5 +1568,703 @@ function HoursTab({
         </button>
       </div>
     </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Location & parking
+// ---------------------------------------------------------------------------
+
+function LocationTab({ business, parking }: { business: Business; parking: ParkingLocation[] }) {
+  const t = useT();
+  const router = useRouter();
+  const { errors, setErrors, message, notice, saving, save } = useProfileSave();
+  const [address, setAddress] = useState(business.address);
+  const [city, setCity] = useState(business.city);
+  const [lat, setLat] = useState(business.locationLat === null ? "" : String(business.locationLat));
+  const [lng, setLng] = useState(business.locationLng === null ? "" : String(business.locationLng));
+  const [locationImage, setLocationImage] = useState(business.locationImage);
+  const [locationNotes, setLocationNotes] = useState(business.locationNotes);
+  const [privateParking, setPrivateParking] = useState(business.privateParking);
+  const [privateParkingSpaces, setPrivateParkingSpaces] = useState(
+    business.privateParkingSpaces === null ? "" : String(business.privateParkingSpaces),
+  );
+  const [privateParkingNotes, setPrivateParkingNotes] = useState(business.privateParkingNotes);
+
+  const [modal, setModal] = useState<{ item: ParkingLocation | null } | null>(null);
+  const [confirmItem, setConfirmItem] = useState<ParkingLocation | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [parkingNotice, setParkingNotice] = useState<string | null>(null);
+  const [parkingError, setParkingError] = useState<string | null>(null);
+
+  const afterParkingChange = (next: string) => {
+    setParkingNotice(next);
+    setParkingError(null);
+    router.refresh();
+  };
+
+  const deleteParking = async (spot: ParkingLocation) => {
+    setConfirmBusy(true);
+    setConfirmError(null);
+    const result = await adminApi(`/api/admin/parking/${spot.id}`, { method: "DELETE" });
+    setConfirmBusy(false);
+    if (!result.ok) {
+      setConfirmError(result.error.message);
+      return;
+    }
+    setConfirmItem(null);
+    afterParkingChange(t(`Parkingu “${spot.name}” u fshi.`, `Deleted parking “${spot.name}”.`));
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const next: Record<string, string> = {};
+    const latText = lat.trim();
+    const lngText = lng.trim();
+    const latMessage = t("Shkruani një gjerësi gjeografike të vlefshme mes -90 dhe 90.", "Enter a valid latitude between -90 and 90.");
+    const lngMessage = t("Shkruani një gjatësi gjeografike të vlefshme mes -180 dhe 180.", "Enter a valid longitude between -180 and 180.");
+
+    if (latText) {
+      const latValue = Number(latText);
+      if (!COORDINATE_RE.test(latText) || !Number.isFinite(latValue) || latValue < -90 || latValue > 90) next.locationLat = latMessage;
+    }
+    if (lngText) {
+      const lngValue = Number(lngText);
+      if (!COORDINATE_RE.test(lngText) || !Number.isFinite(lngValue) || lngValue < -180 || lngValue > 180) next.locationLng = lngMessage;
+    }
+    if (latText && !lngText) {
+      next.locationLng = t("Shkruani edhe gjatësinë gjeografike, ose lërini të dyja bosh.", "Enter the longitude too, or leave both empty.");
+    }
+    if (!latText && lngText) {
+      next.locationLat = t("Shkruani edhe gjerësinë gjeografike, ose lërini të dyja bosh.", "Enter the latitude too, or leave both empty.");
+    }
+
+    const spacesText = privateParkingSpaces.trim();
+    if (spacesText !== "") {
+      const parsed = Number(spacesText);
+      if (!/^\d{1,3}$/.test(spacesText) || !Number.isInteger(parsed) || parsed < 0 || parsed > 500) {
+        next.privateParkingSpaces = t("Numri i vendeve të parkimit duhet të jetë mes 0 dhe 500.", "Number of parking spaces must be between 0 and 500.");
+      }
+    }
+
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+
+    const payload = {
+      address: address.trim(),
+      city: city.trim(),
+      locationLat: latText,
+      locationLng: lngText,
+      locationImage,
+      locationNotes: locationNotes.trim(),
+      privateParking,
+      privateParkingSpaces: spacesText,
+      privateParkingNotes: privateParkingNotes.trim(),
+    };
+    const saved = await save(payload, t("Lokacioni dhe të dhënat e parkingut u ruajtën.", "Location and parking details saved."));
+    if (saved) {
+      setAddress(payload.address);
+      setCity(payload.city);
+      setLat(latText);
+      setLng(lngText);
+      setLocationNotes(payload.locationNotes);
+      setPrivateParkingSpaces(spacesText);
+      setPrivateParkingNotes(payload.privateParkingNotes);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <form onSubmit={submit} noValidate className="space-y-6">
+        <FormAlerts notice={notice} message={message} />
+
+        <FormSection
+          title={t("Adresa e studios", "Studio address")}
+          description={t(
+            "Shfaqet në faqen “Gjej nesh”, në fundin e faqes dhe në drejtimet e Google Maps.",
+            "Shown on the Find us page, in your website footer and in Google Maps directions.",
+          )}
+        >
+          <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
+            <div>
+              <label htmlFor="location-address" className="admin-label">
+                {t("Adresa e rrugës", "Street address")}
+              </label>
+              <input
+                id="location-address"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                className="admin-input"
+                placeholder="e.g. Rr. Garibaldi 24"
+                maxLength={160}
+                aria-invalid={Boolean(errors.address)}
+              />
+              {errors.address ? <p className="admin-field-error">{errors.address}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="location-city" className="admin-label">
+                {t("Qyteti", "City")}
+              </label>
+              <input
+                id="location-city"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                className="admin-input"
+                placeholder="Prishtina"
+                maxLength={100}
+                aria-invalid={Boolean(errors.city)}
+              />
+              {errors.city ? <p className="admin-field-error">{errors.city}</p> : null}
+            </div>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title={t("Koordinatat e hartës", "Map coordinates")}
+          description={t(
+            "Gjerësia dhe gjatësia gjeografike e studios nga Google Maps ose OpenStreetMap. Lërini të dyja bosh për të fshehur hartën interaktive.",
+            "The studio’s latitude and longitude from Google Maps or OpenStreetMap. Leave both empty to hide the interactive map.",
+          )}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="location-lat" className="admin-label">
+                {t("Gjerësia gjeografike (lat)", "Latitude (lat)")}
+              </label>
+              <input
+                id="location-lat"
+                inputMode="decimal"
+                value={lat}
+                onChange={(event) => setLat(event.target.value)}
+                className="admin-input"
+                placeholder="42.6594417"
+                maxLength={12}
+                aria-invalid={Boolean(errors.locationLat)}
+              />
+              {errors.locationLat ? <p className="admin-field-error">{errors.locationLat}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="location-lng" className="admin-label">
+                {t("Gjatësia gjeografike (lng)", "Longitude (lng)")}
+              </label>
+              <input
+                id="location-lng"
+                inputMode="decimal"
+                value={lng}
+                onChange={(event) => setLng(event.target.value)}
+                className="admin-input"
+                placeholder="21.1591727"
+                maxLength={13}
+                aria-invalid={Boolean(errors.locationLng)}
+              />
+              {errors.locationLng ? <p className="admin-field-error">{errors.locationLng}</p> : null}
+            </div>
+          </div>
+          <p className="admin-hint">
+            {t(
+              "Këshillë: në Google Maps klikoni me të djathtën mbi vendin e studios dhe kopjoni numrat — i pari është lat, i dyti është lng.",
+              "Tip: in Google Maps right-click the studio’s spot and copy the numbers — the first is lat, the second is lng.",
+            )}
+          </p>
+        </FormSection>
+
+        <FormSection
+          title={t("Foto e hyrjes dhe shënime", "Entrance photo and notes")}
+          description={t(
+            "Ndihmoni klientët ta gjejnë hyrjen menjëherë — shfaqet në faqen “Gjej nesh”.",
+            "Help customers spot the entrance right away — shown on the Find us page.",
+          )}
+        >
+          <ImageUploadField
+            label={t("Foto e hyrjes së dyqanit", "Shop exterior photo")}
+            value={locationImage}
+            onChange={setLocationImage}
+            hint={t("Fotografoni fasadën dhe hyrjen në dritë të ditës.", "Photograph the facade and entrance in daylight.")}
+            error={errors.locationImage}
+          />
+          <div>
+            <label htmlFor="location-notes" className="admin-label">
+              {t("Udhëzime për të gjetur hyrjen", "Directions to the entrance")}{" "}
+              <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
+            </label>
+            <textarea
+              id="location-notes"
+              rows={3}
+              value={locationNotes}
+              onChange={(event) => setLocationNotes(event.target.value)}
+              className="admin-input min-h-[6rem] leading-relaxed"
+              maxLength={1000}
+              placeholder={t(
+                "p.sh. Kati përdhes, zilja “Studio”, hyrja nga ana e oborrit…",
+                "e.g. Ground floor, “Studio” buzzer, courtyard entrance…",
+              )}
+              aria-invalid={Boolean(errors.locationNotes)}
+            />
+            {errors.locationNotes ? <p className="admin-field-error">{errors.locationNotes}</p> : null}
+          </div>
+        </FormSection>
+
+        <FormSection
+          title={t("Parking privat", "Private parking")}
+          description={t(
+            "Tregoni klientëve nëse studioja ka parking privat dhe sa vende ka në dispozicion.",
+            "Tell customers whether the studio has private parking and how many spaces are available.",
+          )}
+        >
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-linen/70 px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-ink">{t("Studioja ka parking privat", "The studio has private parking")}</p>
+              <p className="text-xs text-taupe">
+                {privateParking
+                  ? t("Shfaqet si “Në dispozicion” në faqen publike.", "Shown as “Available” on the public page.")
+                  : t("Shfaqet si “Nuk ofrohet” në faqen publike.", "Shown as “Not available” on the public page.")}
+              </p>
+            </div>
+            <Toggle checked={privateParking} onChange={setPrivateParking} label={t("Parking privat", "Private parking")} />
+          </div>
+          {privateParking ? (
+            <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+              <div>
+                <label htmlFor="private-parking-spaces" className="admin-label">
+                  {t("Numri i vendeve", "Number of spaces")}
+                </label>
+                <input
+                  id="private-parking-spaces"
+                  inputMode="numeric"
+                  value={privateParkingSpaces}
+                  onChange={(event) => setPrivateParkingSpaces(event.target.value)}
+                  className="admin-input"
+                  placeholder="3"
+                  maxLength={3}
+                  aria-invalid={Boolean(errors.privateParkingSpaces)}
+                />
+                {errors.privateParkingSpaces ? <p className="admin-field-error">{errors.privateParkingSpaces}</p> : null}
+              </div>
+              <div>
+                <label htmlFor="private-parking-notes" className="admin-label">
+                  {t("Shënime për parkingun privat", "Private parking notes")}{" "}
+                  <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
+                </label>
+                <textarea
+                  id="private-parking-notes"
+                  rows={2}
+                  value={privateParkingNotes}
+                  onChange={(event) => setPrivateParkingNotes(event.target.value)}
+                  className="admin-input leading-relaxed"
+                  maxLength={600}
+                  placeholder={t(
+                    "p.sh. Hyrja në oborr, falas për klientët gjatë takimit…",
+                    "e.g. Courtyard entrance, free for clients during appointments…",
+                  )}
+                  aria-invalid={Boolean(errors.privateParkingNotes)}
+                />
+                {errors.privateParkingNotes ? <p className="admin-field-error">{errors.privateParkingNotes}</p> : null}
+              </div>
+            </div>
+          ) : null}
+        </FormSection>
+
+        <SaveRow saving={saving} />
+      </form>
+
+      <section className="space-y-4 border-t border-line pt-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-serif text-xl leading-tight font-semibold text-ink">
+              {t("Parkingjet publike përreth", "Nearby public parking")}
+            </h2>
+            <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-taupe">
+              {t(
+                "Shtoni parkingjet publike pranë studios. Klientët shohin distancën në këmbë, çmimin, disponueshmërinë dhe një buton “Shko te parkingu” — plus rrugën në hartë.",
+                "Add public car parks near the studio. Customers see the walking distance, price, availability and a “Navigate to parking” button — plus the route on the map.",
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary shrink-0"
+            onClick={() => setModal({ item: null })}
+          >
+            <IconPlus className="h-4 w-4" /> {t("Shto parking", "Add parking")}
+          </button>
+        </div>
+
+        {parkingNotice ? <Alert tone="success">{parkingNotice}</Alert> : null}
+        {parkingError ? <Alert tone="error">{parkingError}</Alert> : null}
+
+        {parking.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-line-strong bg-linen/50">
+            <EmptyState
+              icon={<IconParking className="h-5 w-5" />}
+              title={t("Ende pa parkingje publike", "No public parking yet")}
+              description={t(
+                "Shtoni parkingjet publike pranë studios, ose lërini bosh për ta fshehur seksionin — klientët shohin vetëm informacionin real që jepni ju.",
+                "Add public parking near the studio, or leave this empty to hide the section — customers only see the real information you provide.",
+              )}
+              action={
+                <button type="button" className="admin-btn admin-btn-primary" onClick={() => setModal({ item: null })}>
+                  <IconPlus className="h-4 w-4" /> {t("Shto parking", "Add parking")}
+                </button>
+              }
+            />
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {parking.map((spot) => (
+              <li
+                key={spot.id}
+                className="flex flex-col gap-3 rounded-2xl border border-line bg-cream px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sand text-sm font-extrabold text-espresso">
+                    P
+                  </span>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
+                      <span className="truncate">{spot.name}</span>
+                      {spot.isDemo ? <DemoBadge label="Demo" /> : null}
+                      {spot.isFree ? <span className="admin-badge status-confirmed">{t("Falas", "Free")}</span> : null}
+                    </p>
+                    <p className="mt-0.5 text-xs text-taupe">
+                      {[spot.address, spot.priceInfo, spot.availability].filter(Boolean).join(" · ") ||
+                        t("Pa detaje shtesë", "No extra details")}
+                    </p>
+                    <p className="mt-0.5 text-[0.68rem] text-taupe">
+                      {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setModal({ item: spot })}
+                    className="admin-btn admin-btn-secondary admin-btn-sm"
+                  >
+                    <IconPencil className="h-3.5 w-3.5" /> {t("Ndrysho", "Edit")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmError(null);
+                      setConfirmItem(spot);
+                    }}
+                    className="admin-btn admin-btn-ghost admin-btn-sm !text-danger"
+                    aria-label={t(`Fshij parkingun ${spot.name}`, `Delete parking ${spot.name}`)}
+                  >
+                    <IconTrash className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="text-xs leading-relaxed text-taupe">
+          {t(
+            "Parkingjet e shënuara “Demo” u krijuan nga skripti i mbjelljes. Parkingjet e reja që shtoni ju ruhen si të dhëna reale dhe nuk shënohen kurrë si demo.",
+            "Parking locations marked “Demo” were created by the seed script. New parking you add is stored as real data and is never marked as demo.",
+          )}
+        </p>
+      </section>
+
+      {modal ? (
+        <ParkingFormModal
+          key={modal.item?.id ?? "new"}
+          item={modal.item}
+          onClose={() => setModal(null)}
+          onSaved={(next) => {
+            setModal(null);
+            afterParkingChange(next);
+          }}
+        />
+      ) : null}
+
+      {confirmItem ? (
+        <ConfirmDialog
+          title={t(`Të fshihet parkingu “${confirmItem.name}”?`, `Delete parking “${confirmItem.name}”?`)}
+          message={t(
+            "Parkingu hiqet përgjithmonë nga harta dhe nga lista e parkingjeve në faqen tuaj. Ky veprim nuk mund të kthehet pas.",
+            "The parking location is permanently removed from the map and the parking list on your website. This cannot be undone.",
+          )}
+          confirmLabel={t("Fshij parkingun", "Delete parking")}
+          loading={confirmBusy}
+          error={confirmError}
+          onCancel={() => {
+            setConfirmItem(null);
+            setConfirmError(null);
+          }}
+          onConfirm={() => void deleteParking(confirmItem)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ParkingFormModal({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: ParkingLocation | null;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const t = useT();
+  const [name, setName] = useState(item?.name ?? "");
+  const [address, setAddress] = useState(item?.address ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
+  const [lat, setLat] = useState(item ? String(item.lat) : "");
+  const [lng, setLng] = useState(item ? String(item.lng) : "");
+  const [priceInfo, setPriceInfo] = useState(item?.priceInfo ?? "");
+  const [isFree, setIsFree] = useState(item?.isFree ?? false);
+  const [availability, setAvailability] = useState(item?.availability ?? "");
+  const [restrictions, setRestrictions] = useState(item?.restrictions ?? "");
+  const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? "");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setMessage(null);
+    const next: Record<string, string> = {};
+    const latText = lat.trim();
+    const lngText = lng.trim();
+    if (name.trim().length < 2) next.name = t("Shkruani një emër për këtë vendparkim.", "Enter a name for this parking location.");
+    if (!latText) next.lat = t("Shkruani një gjerësi gjeografike të vlefshme mes -90 dhe 90.", "Enter a valid latitude between -90 and 90.");
+    if (!lngText) next.lng = t("Shkruani një gjatësi gjeografike të vlefshme mes -180 dhe 180.", "Enter a valid longitude between -180 and 180.");
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+
+    setSaving(true);
+    const payload = {
+      name: name.trim(),
+      address: address.trim(),
+      description: description.trim(),
+      lat: latText,
+      lng: lngText,
+      priceInfo: priceInfo.trim(),
+      isFree,
+      availability: availability.trim(),
+      restrictions: restrictions.trim(),
+      imageUrl,
+    };
+    const result = item
+      ? await adminApi(`/api/admin/parking/${item.id}`, { method: "PATCH", body: payload })
+      : await adminApi("/api/admin/parking", { method: "POST", body: payload });
+    setSaving(false);
+    if (!result.ok) {
+      setMessage(result.error.message);
+      setErrors(result.error.fieldErrors ?? {});
+      return;
+    }
+    onSaved(
+      item
+        ? t(`Parkingu “${payload.name}” u përditësua.`, `Updated parking “${payload.name}”.`)
+        : t(`U shtua parkingu “${payload.name}”.`, `Added parking “${payload.name}”.`),
+    );
+  };
+
+  return (
+    <Modal
+      title={item ? t("Ndrysho parkingun", "Edit parking") : t("Shto një parking", "Add parking")}
+      subtitle={t(
+        "Shfaqet në hartën e faqes “Gjej nesh” dhe në listën e parkingjeve përreth studios.",
+        "Appears on the Find us map and in the list of parking near the studio.",
+      )}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      footer={
+        <>
+          <button type="button" className="admin-btn admin-btn-secondary" onClick={onClose} disabled={saving}>
+            {t("Anulo", "Cancel")}
+          </button>
+          <button type="submit" form="parking-form" className="admin-btn admin-btn-primary" disabled={saving}>
+            {saving ? <Spinner /> : <IconCheck className="h-4 w-4" />}{" "}
+            {item ? t("Ruaj ndryshimet", "Save changes") : t("Shto parkingun", "Add parking")}
+          </button>
+        </>
+      }
+    >
+      <form id="parking-form" onSubmit={submit} noValidate className="space-y-4">
+        {message ? <Alert tone="error">{message}</Alert> : null}
+        {item?.isDemo ? (
+          <Alert tone="info">
+            {t(
+              "Ky është një parking demo i krijuar nga skripti i mbjelljes. Ruajtja e ndryshimeve tuaja e mban të shënuar si demo.",
+              "This is a demo parking location created by the seed script. Saving your changes keeps it marked as demo.",
+            )}
+          </Alert>
+        ) : null}
+
+        <div>
+          <label htmlFor="parking-name" className="admin-label">
+            {t("Emri i parkingut", "Parking name")} <span className="text-danger">*</span>
+          </label>
+          <input
+            id="parking-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className="admin-input"
+            placeholder={t("p.sh. Parking Center", "e.g. Parking Center")}
+            maxLength={100}
+            aria-invalid={Boolean(errors.name)}
+          />
+          {errors.name ? <p className="admin-field-error">{errors.name}</p> : null}
+        </div>
+
+        <div>
+          <label htmlFor="parking-address" className="admin-label">
+            {t("Adresa", "Address")} <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
+          </label>
+          <input
+            id="parking-address"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            className="admin-input"
+            placeholder={t("p.sh. Rr. Garibaldi, Prishtinë", "e.g. Rr. Garibaldi, Prishtina")}
+            maxLength={160}
+            aria-invalid={Boolean(errors.address)}
+          />
+          {errors.address ? <p className="admin-field-error">{errors.address}</p> : null}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="parking-lat" className="admin-label">
+              {t("Gjerësia (lat)", "Latitude (lat)")} <span className="text-danger">*</span>
+            </label>
+            <input
+              id="parking-lat"
+              inputMode="decimal"
+              value={lat}
+              onChange={(event) => setLat(event.target.value)}
+              className="admin-input"
+              placeholder="42.6594771"
+              maxLength={12}
+              aria-invalid={Boolean(errors.lat)}
+            />
+            {errors.lat ? <p className="admin-field-error">{errors.lat}</p> : null}
+          </div>
+          <div>
+            <label htmlFor="parking-lng" className="admin-label">
+              {t("Gjatësia (lng)", "Longitude (lng)")} <span className="text-danger">*</span>
+            </label>
+            <input
+              id="parking-lng"
+              inputMode="decimal"
+              value={lng}
+              onChange={(event) => setLng(event.target.value)}
+              className="admin-input"
+              placeholder="21.1593844"
+              maxLength={13}
+              aria-invalid={Boolean(errors.lng)}
+            />
+            {errors.lng ? <p className="admin-field-error">{errors.lng}</p> : null}
+          </div>
+        </div>
+        <p className="admin-hint">
+          {t(
+            "Kopjoni koordinatat nga Google Maps (klik me të djathtën mbi parkingun) ose OpenStreetMap. Distanca në këmbë llogaritet automatikisht nga koordinatat e studios.",
+            "Copy the coordinates from Google Maps (right-click the parking spot) or OpenStreetMap. The walking distance is calculated automatically from the studio coordinates.",
+          )}
+        </p>
+
+        <div>
+          <label htmlFor="parking-description" className="admin-label">
+            {t("Përshkrimi", "Description")} <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
+          </label>
+          <textarea
+            id="parking-description"
+            rows={2}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            className="admin-input leading-relaxed"
+            maxLength={600}
+            placeholder={t("p.sh. Parking nëntokësor me 120 vende, ashensor deri në rrugë.", "e.g. Underground car park with 120 spaces, lift up to street level.")}
+            aria-invalid={Boolean(errors.description)}
+          />
+          {errors.description ? <p className="admin-field-error">{errors.description}</p> : null}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="parking-price" className="admin-label">
+              {t("Çmimi", "Price")}
+            </label>
+            <input
+              id="parking-price"
+              value={priceInfo}
+              onChange={(event) => setPriceInfo(event.target.value)}
+              className="admin-input"
+              placeholder={t("p.sh. 0,50 €/orë · max 6 €/ditë", "e.g. €0.50/hour · max €6/day")}
+              maxLength={120}
+              aria-invalid={Boolean(errors.priceInfo)}
+            />
+            {errors.priceInfo ? <p className="admin-field-error">{errors.priceInfo}</p> : null}
+            <p className="admin-hint">
+              {isFree
+                ? t("Shkruani një çmim opsional si “Falas deri në 2 orë”; bosh shfaqet “Falas”.", "Enter an optional detail like “Free for 2 hours”; empty shows “Free”.")
+                : t("Shkruani çmimin ose tarifën; bosh shfaqet “Me pagesë”.", "Enter the price or tariff; empty shows “Paid”.")}
+            </p>
+          </div>
+          <div>
+            <label htmlFor="parking-availability" className="admin-label">
+              {t("Disponueshmëria", "Availability")}
+            </label>
+            <input
+              id="parking-availability"
+              value={availability}
+              onChange={(event) => setAvailability(event.target.value)}
+              className="admin-input"
+              placeholder={t("p.sh. Hapësirë e mjaftueshme pas orës 17:00", "e.g. Plenty of space after 5 pm")}
+              maxLength={160}
+              aria-invalid={Boolean(errors.availability)}
+            />
+            {errors.availability ? <p className="admin-field-error">{errors.availability}</p> : null}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-linen/70 px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-ink">{t("Parking falas", "Free parking")}</p>
+            <p className="text-xs text-taupe">
+              {isFree
+                ? t("Shfaqet me shenjën “Falas” për klientët.", "Shown with a “Free” label to customers.")
+                : t("Shfaqet si parking me pagesë.", "Shown as paid parking.")}
+            </p>
+          </div>
+          <Toggle checked={isFree} onChange={setIsFree} label={t("Parking falas", "Free parking")} />
+        </div>
+
+        <div>
+          <label htmlFor="parking-restrictions" className="admin-label">
+            {t("Rregullat dhe kufizimet", "Restrictions")}{" "}
+            <span className="font-medium text-taupe">{t("(opsionale)", "(optional)")}</span>
+          </label>
+          <textarea
+            id="parking-restrictions"
+            rows={2}
+            value={restrictions}
+            onChange={(event) => setRestrictions(event.target.value)}
+            className="admin-input leading-relaxed"
+            maxLength={400}
+            placeholder={t("p.sh. Falas vetëm pas orës 17:00 dhe të dielave.", "e.g. Free only after 5 pm and on Sundays.")}
+            aria-invalid={Boolean(errors.restrictions)}
+          />
+          {errors.restrictions ? <p className="admin-field-error">{errors.restrictions}</p> : null}
+        </div>
+
+        <ImageUploadField
+          label={t("Foto e parkingut", "Parking photo")}
+          value={imageUrl}
+          onChange={setImageUrl}
+          hint={t("Opsionale — një fotografi e hyrjes ose tabelës së parkingut.", "Optional — a photo of the entrance or parking sign.")}
+          error={errors.imageUrl}
+        />
+      </form>
+    </Modal>
   );
 }

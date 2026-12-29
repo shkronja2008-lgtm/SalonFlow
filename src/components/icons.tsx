@@ -371,3 +371,52 @@ export function IconExternalLink(props: IconProps) {
     </svg>
   );
 }
+
+export function IconParking(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <path d="M9.5 16.5v-9h3.2a2.9 2.9 0 0 1 0 5.8H9.5" />
+    </svg>
+  );
+}
+
+export function IconCar(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5.5 11.5 7 7.6A2 2 0 0 1 8.9 6.3h6.2a2 2 0 0 1 1.9 1.3l1.5 3.9" />
+      <path d="M4 11.5h16a1 1 0 0 1 1 1V16h-2.2M3 16v-3.5a1 1 0 0 1 1-1" />
+      <circle cx="7.4" cy="16.8" r="1.7" />
+      <circle cx="16.6" cy="16.8" r="1.7" />
+      <path d="M9.1 16.8h5.8" />
+    </svg>
+  );
+}
+
+export function IconWalk(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="13" cy="4.6" r="1.7" />
+      <path d="M9.6 20.5l2-5.4-1.9-3 1.4-4 2.6 2.8 3 1.2" />
+      <path d="M11.6 15.1l-3.4 1.6-1.2 2.6" />
+      <path d="M13.7 12.6l1.3 3.3 2.4 2.4" />
+    </svg>
+  );
+}
+
+export function IconNavigation(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3.5 19 20l-7-4.2L5 20l7-16.5Z" />
+    </svg>
+  );
+}
+
+export function IconCopy(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" />
+      <path d="M5.5 15.5h-.2A1.8 1.8 0 0 1 3.5 13.7V6.3a2.8 2.8 0 0 1 2.8-2.8h7.4a1.8 1.8 0 0 1 1.8 1.8v.2" />
+    </svg>
+  );
+}

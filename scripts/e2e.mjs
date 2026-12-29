@@ -146,6 +146,7 @@ const ctx = {
   mediaUrl: null,
   e2eServiceId: null,
   e2eCategoryId: null,
+  e2eParkingId: null,
   bookingB3: null,
 };
 
@@ -200,6 +201,7 @@ await test("Studio Belle storefront pages render", async () => {
     "/b/studio-belle",
     "/b/studio-belle/services",
     "/b/studio-belle/gallery",
+    "/b/studio-belle/location",
     "/b/studio-belle/about",
     "/b/studio-belle/book",
     "/b/studio-belle/manage",
@@ -224,6 +226,45 @@ await test("Lumière storefront only shows its own content", async () => {
   assert.ok(!services.text.includes("Classic Manicure"), "Studio Belle service leaked into Lumière's page");
   assert.ok(!services.text.includes("Precision Haircut"), "Studio Belle service leaked into Lumière's page");
   assert.ok(!services.text.includes("Arta Krasniqi"), "Studio Belle stylist leaked into Lumière's page");
+});
+
+await test("Location & parking page shows address, map, parking and directions", async () => {
+  const belle = await http("GET", "/b/studio-belle/location");
+  assert.equal(belle.status, 200);
+  assert.ok(belle.text.includes("How to find us"));
+  assert.ok(belle.text.includes("Our address"));
+  assert.ok(belle.text.includes("Rr. Garibaldi 24"), "studio address missing");
+  assert.ok(belle.text.includes("/images/location-studio-belle.webp"), "shop exterior photo missing");
+  assert.ok(belle.text.includes("Loading the map"), "map should render with a loading state");
+  assert.ok(belle.text.includes("destination=42.6594417,21.1591727"), "Get directions should use the studio coordinates");
+  assert.ok(belle.text.includes("https://maps.apple.com/?daddr=42.6594417,21.1591727"), "Apple Maps link missing");
+  assert.ok(belle.text.includes("Where to park before your visit"));
+  assert.ok(belle.text.includes("Private parking") && belle.text.includes("Not available"), "Studio Belle should report no private parking");
+  assert.ok(belle.text.includes("Garibaldi street parking"), "seeded parking missing");
+  assert.ok(belle.text.includes("038 Parking Center"));
+  assert.ok(belle.text.includes("Navigate to parking"));
+  assert.ok(belle.text.includes("Show route"));
+  assert.ok(belle.text.includes("destination=42.6613495,21.1553216"), "parking navigation link should use the parking coordinates");
+  assert.ok(!belle.text.includes("Tophane underground garage"), "Lumière parking leaked into Studio Belle's page");
+
+  const lumiere = await http("GET", "/b/lumiere-beauty/location");
+  assert.equal(lumiere.status, 200);
+  assert.ok(lumiere.text.includes("Rr. Lidhja e Prizrenit 18"));
+  assert.ok(lumiere.text.includes("/images/location-lumiere.webp"));
+  assert.ok(lumiere.text.includes("3 parking spaces reserved for clients."), "private parking spaces should be shown");
+  assert.ok(lumiere.text.includes("Tophane underground garage"));
+  assert.ok(!lumiere.text.includes("Garibaldi street parking"), "Studio Belle parking leaked into Lumière's page");
+  assert.ok(!lumiere.text.includes("038 Parking Center"), "Studio Belle parking leaked into Lumière's page");
+
+  const sq = await http("GET", "/b/studio-belle/location", { lang: null });
+  assert.equal(sq.status, 200);
+  assert.ok(sq.text.includes("Si të na gjeni"), "location page should default to Albanian");
+  assert.ok(sq.text.includes("Adresa e studios"));
+  assert.ok(sq.text.includes("Shko te parkingu"));
+
+  const asset = await fetch(`${BASE}/images/location-studio-belle.webp`);
+  assert.equal(asset.status, 200, "shop exterior photo should be served");
+  assert.equal(asset.headers.get("content-type"), "image/webp");
 });
 
 await test("Albanian is the default language; sf_lang=en switches to English", async () => {
@@ -279,6 +320,9 @@ await test("Admin APIs reject unauthenticated calls with 401", async () => {
     ["PUT", "/api/admin/business/schedule", { body: { autoConfirm: true } }],
     ["PATCH", "/api/admin/bookings/1", { body: { action: "cancel" } }],
     ["POST", "/api/admin/media", {}],
+    ["POST", "/api/admin/parking", { body: { name: "Nope", lat: 42.66, lng: 21.16 } }],
+    ["PATCH", "/api/admin/parking/1", { body: { name: "Nope" } }],
+    ["DELETE", "/api/admin/parking/1", undefined],
   ];
   for (const [method, urlPath, options] of checks) {
     const response = await http(method, urlPath, options);
@@ -724,6 +768,159 @@ await test("Website customization validates and persists; the public site update
   assert.ok(!other.text.includes("#aa5500"), "theme colour leaked to another business");
 });
 
+await test("Location, coordinates and parking spots are managed from the admin and shown live", async () => {
+  const original = dbGet(
+    "SELECT location_lat, location_lng, location_notes, private_parking, private_parking_spaces, private_parking_notes FROM businesses WHERE id = ?",
+    ctx.belleId,
+  );
+
+  expectApiError(
+    await http("PATCH", "/api/admin/business/profile", { cookie: ctx.belleCookie, body: { locationLat: "95" } }),
+    400,
+    "VALIDATION",
+    ["locationLat"],
+  );
+  expectApiError(
+    await http("PATCH", "/api/admin/business/profile", { cookie: ctx.belleCookie, body: { locationLat: "42.66", locationLng: "" } }),
+    400,
+    "VALIDATION",
+    ["locationLng"],
+  );
+  expectApiError(
+    await http("PATCH", "/api/admin/business/profile", { cookie: ctx.belleCookie, body: { privateParkingSpaces: 900 } }),
+    400,
+    "VALIDATION",
+    ["privateParkingSpaces"],
+  );
+  expectApiError(
+    await http("PATCH", "/api/admin/business/profile", {
+      cookie: ctx.belleCookie,
+      body: { locationImage: "https://evil.example/x.webp" },
+    }),
+    400,
+    "VALIDATION",
+    ["locationImage"],
+  );
+
+  const moved = await http("PATCH", "/api/admin/business/profile", {
+    cookie: ctx.belleCookie,
+    body: {
+      locationLat: "42.6615",
+      locationLng: "21.1625",
+      locationNotes: "E2E entrance note",
+      privateParking: true,
+      privateParkingSpaces: "2",
+      privateParkingNotes: "E2E private bays",
+    },
+  });
+  assert.equal(moved.status, 200, moved.text.slice(0, 300));
+  assert.equal(moved.json.business.locationLat, 42.6615);
+  assert.equal(moved.json.business.locationLng, 21.1625);
+  assert.equal(moved.json.business.privateParking, true);
+  assert.equal(moved.json.business.privateParkingSpaces, 2);
+
+  let page = await http("GET", "/b/studio-belle/location");
+  assert.ok(page.text.includes("destination=42.6615,21.1625"), "updated coordinates should drive the directions links");
+  assert.ok(page.text.includes("E2E entrance note"));
+  assert.ok(page.text.includes("2 parking spaces reserved for clients."));
+  assert.ok(page.text.includes("E2E private bays"));
+  const otherPage = await http("GET", "/b/lumiere-beauty/location");
+  assert.ok(!otherPage.text.includes("E2E entrance note"), "location notes leaked to another business");
+  assert.ok(!otherPage.text.includes("42.6615,21.1625"), "coordinates leaked to another business");
+
+  expectApiError(
+    await http("POST", "/api/admin/parking", { cookie: ctx.belleCookie, body: { name: "A", lat: "", lng: "" } }),
+    400,
+    "VALIDATION",
+    ["name", "lat", "lng"],
+  );
+  expectApiError(
+    await http("POST", "/api/admin/parking", {
+      cookie: ctx.belleCookie,
+      body: { name: "Bad spot", lat: 120, lng: 21, imageUrl: "https://evil.example/p.png" },
+    }),
+    400,
+    "VALIDATION",
+    ["lat", "imageUrl"],
+  );
+
+  const created = await http("POST", "/api/admin/parking", {
+    cookie: ctx.belleCookie,
+    body: {
+      name: "E2E Parking Garage",
+      address: "Rr. Test 1",
+      description: "Temporary garage for the end-to-end test.",
+      lat: "42.6590",
+      lng: "21.1600",
+      priceInfo: "€1 / hour",
+      isFree: false,
+      availability: "Open 24/7",
+      restrictions: "Max 2 hours",
+      imageUrl: "",
+    },
+  });
+  assert.equal(created.status, 201, created.text.slice(0, 300));
+  const spot = created.json.parking;
+  ctx.e2eParkingId = spot.id;
+  assert.equal(spot.isDemo, false, "admin-created parking is real data, not demo data");
+  assert.equal(spot.lat, 42.659);
+  assert.equal(spot.lng, 21.16);
+
+  page = await http("GET", "/b/studio-belle/location");
+  assert.ok(page.text.includes("E2E Parking Garage"), "new parking spot is not visible publicly");
+  assert.ok(page.text.includes("Rr. Test 1"));
+  assert.ok(page.text.includes("€1 / hour"));
+  assert.ok(page.text.includes("Open 24/7"));
+  assert.ok(page.text.includes("Max 2 hours"));
+  assert.ok(page.text.includes("destination=42.659,21.16"), "parking navigation link should use the stored coordinates");
+  const otherParking = await http("GET", "/b/lumiere-beauty/location");
+  assert.ok(!otherParking.text.includes("E2E Parking Garage"), "parking leaked to another business");
+
+  const updated = await http("PATCH", `/api/admin/parking/${spot.id}`, {
+    cookie: ctx.belleCookie,
+    body: { priceInfo: "Free first hour", isFree: true, restrictions: "Validate at the desk", imageUrl: ctx.mediaUrl },
+  });
+  assert.equal(updated.status, 200, updated.text.slice(0, 300));
+  assert.equal(updated.json.parking.name, "E2E Parking Garage", "partial updates must keep the name");
+  assert.equal(updated.json.parking.priceInfo, "Free first hour");
+  assert.equal(updated.json.parking.isFree, true);
+  assert.equal(updated.json.parking.imageUrl, ctx.mediaUrl);
+
+  page = await http("GET", "/b/studio-belle/location");
+  assert.ok(page.text.includes("Free first hour"));
+  assert.ok(page.text.includes("Validate at the desk"));
+  assert.ok(page.text.includes(ctx.mediaUrl), "parking photo is not rendered");
+
+  expectApiError(
+    await http("PATCH", `/api/admin/parking/${spot.id}`, { cookie: ctx.belleCookie, body: { lat: "999" } }),
+    400,
+    "VALIDATION",
+    ["lat"],
+  );
+  assert.equal(dbGet("SELECT name AS v FROM parking_locations WHERE id = ?", spot.id).v, "E2E Parking Garage");
+
+  const adminPage = await http("GET", "/admin/website", { cookie: ctx.belleCookie });
+  assert.equal(adminPage.status, 200);
+  assert.ok(adminPage.text.includes("Location &amp; parking"), "admin website page is missing the location tab");
+
+  // Restore the seeded location profile (the temporary parking spot is removed at the end).
+  const restored = await http("PATCH", "/api/admin/business/profile", {
+    cookie: ctx.belleCookie,
+    body: {
+      locationLat: String(original.location_lat),
+      locationLng: String(original.location_lng),
+      locationNotes: original.location_notes,
+      privateParking: Boolean(original.private_parking),
+      privateParkingSpaces: original.private_parking_spaces === null ? "" : String(original.private_parking_spaces),
+      privateParkingNotes: original.private_parking_notes,
+    },
+  });
+  assert.equal(restored.status, 200, restored.text.slice(0, 300));
+  assert.equal(restored.json.business.locationLat, original.location_lat);
+  assert.equal(restored.json.business.locationLng, original.location_lng);
+  assert.equal(restored.json.business.privateParking, Boolean(original.private_parking));
+});
+
 await test("Schedule and booking rules can be updated and invalid hours are rejected", async () => {
   const invalid = await http("PUT", "/api/admin/business/schedule", {
     cookie: ctx.belleCookie,
@@ -972,6 +1169,8 @@ await test("Lumière admin cannot modify Studio Belle records by ID", async () =
     ["DELETE", `/api/admin/testimonials/${ctx.belleTestimonialId}`, undefined, 404, "TESTIMONIAL_NOT_FOUND"],
     ["DELETE", `/api/admin/categories/${ctx.nailsCategoryId}`, undefined, 404, "CATEGORY_NOT_FOUND"],
     ["POST", `/api/admin/reschedule-requests/${ctx.requestId}`, { action: "decline" }, 404, "REQUEST_NOT_FOUND"],
+    ["PATCH", `/api/admin/parking/${ctx.e2eParkingId}`, { name: "Hijacked parking" }, 404, "PARKING_NOT_FOUND"],
+    ["DELETE", `/api/admin/parking/${ctx.e2eParkingId}`, undefined, 404, "PARKING_NOT_FOUND"],
   ];
   for (const [method, urlPath, body, status, code] of attempts) {
     const response = await http(method, urlPath, { cookie: ctx.lumiereCookie, body });
@@ -984,6 +1183,9 @@ await test("Lumière admin cannot modify Studio Belle records by ID", async () =
   assert.equal(dbGet("SELECT title AS v FROM gallery_items WHERE id = ?", ctx.belleGalleryId).v.startsWith("Hijacked"), false);
   assert.ok(dbGet("SELECT id FROM testimonials WHERE id = ?", ctx.belleTestimonialId), "Belle testimonial was deleted by another business");
   assert.ok(dbGet("SELECT id FROM staff WHERE id = ?", ctx.artaId), "Belle staff member was deleted by another business");
+  const parking = dbGet("SELECT name FROM parking_locations WHERE id = ?", ctx.e2eParkingId);
+  assert.ok(parking, "Belle parking spot was deleted by another business");
+  assert.equal(parking.name, "E2E Parking Garage", "Belle parking spot was renamed by another business");
   const gallery = await http("GET", "/b/studio-belle/gallery");
   assert.ok(!gallery.text.includes("Hijacked"));
 });
@@ -1008,6 +1210,16 @@ await test("Studio Belle's owner can still clean up its own records", async () =
   assert.equal(removedCategory.status, 200);
   const services = await http("GET", "/b/studio-belle/services");
   assert.ok(!services.text.includes("E2E Service v2"));
+
+  const removedParking = await http("DELETE", `/api/admin/parking/${ctx.e2eParkingId}`, { cookie: ctx.belleCookie });
+  assert.equal(removedParking.status, 200, removedParking.text.slice(0, 300));
+  expectApiError(
+    await http("DELETE", `/api/admin/parking/${ctx.e2eParkingId}`, { cookie: ctx.belleCookie }),
+    404,
+    "PARKING_NOT_FOUND",
+  );
+  const location = await http("GET", "/b/studio-belle/location");
+  assert.ok(!location.text.includes("E2E Parking Garage"), "deleted parking spot is still rendered publicly");
 });
 
 // ---------------------------------------------------------------------------

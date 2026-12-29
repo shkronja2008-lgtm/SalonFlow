@@ -462,6 +462,10 @@ export default async function BusinessHomePage({ params }: { params: Promise<{ s
                     {t("Merr drejtimet", "Get directions")}
                   </a>
                 ) : null}
+                <Link href={`${base}/location`} className="site-btn site-btn-outline">
+                  <IconMapPin className="h-4 w-4" />
+                  {t("Lokacioni & parkingu", "Location & parking")}
+                </Link>
                 {socials.map(({ href, label, Icon }) => (
                   <a
                     key={label}

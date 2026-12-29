@@ -128,6 +128,12 @@ const SQ_BY_EN: Record<string, string> = {
   "Too many booking attempts. Please wait a few minutes and try again.":
     "Shumë përpjekje rezervimi. Ju lutemi prisni disa minuta dhe provoni përsëri.",
   "Image not found.": "Imazhi nuk u gjet.",
+  "Parking location not found.": "Vendparkimi nuk u gjet.",
+  "Enter a name for this parking location.": "Shkruani një emër për këtë vendparkim.",
+  "Enter a valid latitude between -90 and 90.": "Shkruani një gjerësi gjeografike të vlefshme mes -90 dhe 90.",
+  "Enter a valid longitude between -180 and 180.": "Shkruani një gjatësi gjeografike të vlefshme mes -180 dhe 180.",
+  "Enter both latitude and longitude, or leave both empty.": "Shkruani edhe gjerësinë edhe gjatësinë gjeografike, ose lërini të dyja bosh.",
+  "Number of parking spaces must be between 0 and 500.": "Numri i vendeve të parkimit duhet të jetë mes 0 dhe 500.",
 };
 
 const SQ_PROFILE_LABELS: Record<string, string> = {
@@ -137,6 +143,8 @@ const SQ_PROFILE_LABELS: Record<string, string> = {
   "TikTok link": "Lidhja TikTok",
   "Hero image": "Fotoja kryesore",
   "About image": "Fotoja e faqes Rreth nesh",
+  "Shop exterior photo": "Fotoja e hyrjes së dyqanit",
+  "Parking photo": "Fotoja e parkingut",
   "Primary colour": "Ngjyra primare",
   "Accent colour": "Ngjyra e theksit",
   "Background colour": "Ngjyra e sfondit",

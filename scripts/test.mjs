@@ -768,6 +768,181 @@ test("Business-scoped data never leaks across businesses", () => {
 });
 
 // ---------------------------------------------------------------------------
+section("Location & parking");
+// ---------------------------------------------------------------------------
+
+const geo = await import("../src/lib/geo.ts");
+
+test("Geo helpers compute distances, walking estimates and map links", () => {
+  assert.equal(geo.isValidLat(42.66), true);
+  assert.equal(geo.isValidLat(91), false);
+  assert.equal(geo.isValidLat(NaN), false);
+  assert.equal(geo.isValidLng(21.15), true);
+  assert.equal(geo.isValidLng(-181), false);
+
+  const studio = { lat: 42.6594417, lng: 21.1591727 };
+  const garage = { lat: 42.6565413, lng: 21.1605923 };
+  const meters = geo.haversineMeters(studio, garage);
+  assert.ok(meters > 300 && meters < 400, `expected ~340 m, got ${meters}`);
+  assert.equal(Math.round(geo.haversineMeters(studio, studio)), 0);
+
+  const walk = geo.walkingEstimate(studio, garage);
+  assert.ok(walk.meters >= Math.round(meters) && walk.meters % 10 === 0, "route factor widens the straight line, rounded to 10 m");
+  assert.ok(walk.minutes >= 1);
+  assert.deepEqual(geo.walkingEstimate(studio, studio), { meters: 10, minutes: 1 }, "minimums keep zero distances readable");
+
+  assert.equal(geo.formatDistance(20), "20 m");
+  assert.equal(geo.formatDistance(450), "450 m");
+  assert.equal(geo.formatDistance(1000), "1.0 km");
+  assert.equal(geo.formatDistance(1500), "1.5 km");
+
+  assert.equal(
+    geo.googleMapsDirectionsUrl({ lat: 42.66, lng: 21.16 }),
+    "https://www.google.com/maps/dir/?api=1&destination=42.66,21.16&travelmode=driving",
+  );
+  assert.equal(
+    geo.googleMapsDirectionsUrl({ lat: 42.66, lng: 21.16 }, "walking"),
+    "https://www.google.com/maps/dir/?api=1&destination=42.66,21.16&travelmode=walking",
+  );
+  assert.ok(geo.googleMapsSearchUrl("Rr. Garibaldi 24, Prishtina").includes("query=Rr.%20Garibaldi%2024%2C%20Prishtina"));
+  assert.ok(geo.appleMapsUrl({ lat: 1, lng: 2 }, "Studio").startsWith("https://maps.apple.com/?daddr=1,2&q=Studio"));
+  assert.ok(geo.osmMapUrl({ lat: 1, lng: 2 }, "Studio").includes("#map=17/1/2"));
+  assert.ok(geo.osmMapUrl(null, "Studio").startsWith("https://www.openstreetmap.org/search?query=Studio"));
+});
+
+test("Seeded demo businesses include map coordinates and demo parking", () => {
+  const freshBelle = businesses.getBusinessBySlug("studio-belle");
+  const freshLumiere = businesses.getBusinessBySlug("lumiere-beauty");
+  assert.equal(typeof freshBelle.locationLat, "number");
+  assert.equal(typeof freshBelle.locationLng, "number");
+  assert.equal(freshBelle.locationImage, "/images/location-studio-belle.webp");
+  assert.equal(freshBelle.privateParking, false);
+  assert.equal(freshBelle.privateParkingSpaces, null);
+  assert.ok(freshBelle.locationNotes.length > 0);
+
+  const belleParking = businesses.getParkingLocations(freshBelle.id);
+  assert.ok(belleParking.length >= 3, "Studio Belle should have seeded parking spots");
+  assert.ok(belleParking.every((spot) => spot.isDemo), "seeded parking is flagged as demo data");
+  const nearestBelle = Math.min(
+    ...belleParking.map((spot) =>
+      geo.walkingEstimate(spot, { lat: freshBelle.locationLat, lng: freshBelle.locationLng }).meters,
+    ),
+  );
+  assert.ok(nearestBelle > 0 && nearestBelle < 1000, `expected a walkable spot near Studio Belle, got ${nearestBelle} m`);
+
+  assert.equal(freshLumiere.privateParking, true);
+  assert.equal(freshLumiere.privateParkingSpaces, 3);
+  assert.equal(freshLumiere.locationImage, "/images/location-lumiere.webp");
+  const lumiereParking = businesses.getParkingLocations(freshLumiere.id);
+  assert.ok(lumiereParking.length >= 2);
+  assert.ok(lumiereParking.every((spot) => spot.isDemo));
+
+  // Business-scoped lookup cannot reach another business's parking.
+  assert.equal(businesses.getParkingLocationById(freshLumiere.id, belleParking[0].id), null);
+  assert.equal(businesses.getParkingLocationById(freshBelle.id, lumiereParking[0].id), null);
+});
+
+test("Location and private-parking profile fields validate and persist", () => {
+  expectError(() => admin.saveBusinessProfile(belle.id, { locationLat: "95" }), 400, "VALIDATION", ["locationLat"]);
+  expectError(() => admin.saveBusinessProfile(belle.id, { locationLat: 42.66, locationLng: 200 }), 400, "VALIDATION", ["locationLng"]);
+  expectError(() => admin.saveBusinessProfile(belle.id, { locationLat: "42.66", locationLng: "" }), 400, "VALIDATION", ["locationLng"]);
+  expectError(() => admin.saveBusinessProfile(belle.id, { locationLat: "", locationLng: "21.16" }), 400, "VALIDATION", ["locationLat"]);
+  expectError(() => admin.saveBusinessProfile(belle.id, { locationLat: "abc", locationLng: "21.16" }), 400, "VALIDATION", ["locationLat"]);
+  expectError(() => admin.saveBusinessProfile(belle.id, { privateParkingSpaces: 900 }), 400, "VALIDATION", ["privateParkingSpaces"]);
+  expectError(
+    () => admin.saveBusinessProfile(belle.id, { locationImage: "https://evil.example/x.webp" }),
+    400,
+    "VALIDATION",
+    ["locationImage"],
+  );
+
+  const updated = admin.saveBusinessProfile(belle.id, {
+    locationLat: "42.6612345",
+    locationLng: 21.1623456,
+    locationNotes: "Ring the bell on the left.",
+    locationImage: "/images/location-studio-belle.webp",
+    privateParking: true,
+    privateParkingSpaces: "4",
+    privateParkingNotes: "Two bays behind the building.",
+  });
+  assert.equal(updated.locationLat, 42.6612345);
+  assert.equal(updated.locationLng, 21.1623456);
+  assert.equal(updated.locationNotes, "Ring the bell on the left.");
+  assert.equal(updated.privateParking, true);
+  assert.equal(updated.privateParkingSpaces, 4);
+  assert.equal(updated.privateParkingNotes, "Two bays behind the building.");
+  const stored = businesses.getBusinessById(belle.id);
+  assert.equal(stored.locationLat, 42.6612345);
+  assert.equal(stored.privateParkingSpaces, 4);
+  // The update touched only Studio Belle.
+  assert.notEqual(businesses.getBusinessById(lumiere.id).locationLat, 42.6612345);
+
+  // Clearing both coordinates together is allowed; clearing only one is rejected above.
+  const cleared = admin.saveBusinessProfile(belle.id, { locationLat: "", locationLng: "" });
+  assert.equal(cleared.locationLat, null);
+  assert.equal(cleared.locationLng, null);
+
+  const restored = admin.saveBusinessProfile(belle.id, {
+    locationLat: "42.6594417",
+    locationLng: "21.1591727",
+    privateParking: false,
+    privateParkingSpaces: "",
+  });
+  assert.equal(restored.locationLat, 42.6594417);
+  assert.equal(restored.locationLng, 21.1591727);
+  assert.equal(restored.privateParking, false);
+  assert.equal(restored.privateParkingSpaces, null);
+});
+
+test("Parking locations: create, validate, update, cross-business 404 and delete", () => {
+  expectError(() => admin.createParkingLocation(belle.id, { name: "A", lat: "", lng: "" }), 400, "VALIDATION", ["name", "lat", "lng"]);
+  expectError(
+    () => admin.createParkingLocation(belle.id, { name: "Bad spot", lat: 120, lng: 21, imageUrl: "https://evil.example/p.png" }),
+    400,
+    "VALIDATION",
+    ["lat", "imageUrl"],
+  );
+
+  const spot = admin.createParkingLocation(belle.id, {
+    name: "Test Garage",
+    address: "Rr. Test 1",
+    description: "Created by the test suite",
+    lat: "42.6590",
+    lng: "21.1600",
+    priceInfo: "€1 / hour",
+    isFree: false,
+    availability: "Open 24/7",
+    restrictions: "Max 2 hours",
+    imageUrl: "",
+  });
+  assert.equal(spot.isDemo, false, "admin-created parking is real data, never demo data");
+  assert.equal(spot.businessId, belle.id);
+  assert.equal(spot.lat, 42.659);
+  assert.equal(spot.lng, 21.16);
+  assert.equal(spot.isFree, false);
+  assert.ok(businesses.getParkingLocations(belle.id).some((entry) => entry.id === spot.id));
+  assert.equal(businesses.getParkingLocations(lumiere.id).some((entry) => entry.id === spot.id), false);
+
+  const updated = admin.updateParkingLocation(belle.id, spot.id, { priceInfo: "Free first hour", isFree: true, restrictions: "" });
+  assert.equal(updated.name, "Test Garage", "partial updates keep the untouched fields");
+  assert.equal(updated.priceInfo, "Free first hour");
+  assert.equal(updated.isFree, true);
+  assert.equal(updated.restrictions, "");
+  expectError(() => admin.updateParkingLocation(belle.id, spot.id, { lat: "999" }), 400, "VALIDATION", ["lat"]);
+
+  expectError(() => admin.updateParkingLocation(lumiere.id, spot.id, { name: "Hijacked" }), 404, "PARKING_NOT_FOUND");
+  expectError(() => admin.deleteParkingLocation(lumiere.id, spot.id), 404, "PARKING_NOT_FOUND");
+  assert.ok(
+    businesses.getParkingLocations(belle.id).some((entry) => entry.id === spot.id),
+    "cross-business attempts leave the row intact",
+  );
+
+  admin.deleteParkingLocation(belle.id, spot.id);
+  assert.equal(businesses.getParkingLocationById(belle.id, spot.id), null);
+  expectError(() => admin.deleteParkingLocation(belle.id, spot.id), 404, "PARKING_NOT_FOUND");
+});
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

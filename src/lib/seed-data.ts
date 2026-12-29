@@ -52,6 +52,30 @@ export interface SeedAppointment {
   rescheduleRequest?: { dayOffset: number; time: string; message: string };
 }
 
+export interface SeedParkingLocation {
+  name: string;
+  address: string;
+  description: string;
+  lat: number;
+  lng: number;
+  priceInfo: string;
+  isFree: boolean;
+  availability: string;
+  restrictions: string;
+  imageUrl?: string;
+}
+
+export interface SeedLocation {
+  lat: number;
+  lng: number;
+  image: string;
+  notes: string;
+  privateParking: boolean;
+  privateParkingSpaces: number | null;
+  privateParkingNotes: string;
+  parking: SeedParkingLocation[];
+}
+
 export interface SeedBusinessConfig {
   slug: string;
   name: string;
@@ -91,6 +115,7 @@ export interface SeedBusinessConfig {
   isDemo: boolean;
   referencePrefix: string;
   admin: { name: string; email: string; password: string };
+  location: SeedLocation;
   hours: BusinessHours[];
   closedDates: { dayOffset: number; reason: string }[];
   categories: SeedCategory[];
@@ -171,6 +196,64 @@ const studioBelle: SeedBusinessConfig = {
     name: "Arta Krasniqi",
     email: process.env.SEED_STUDIO_BELLE_EMAIL || "owner@studiobelle.demo",
     password: process.env.SEED_STUDIO_BELLE_PASSWORD || "StudioBelle2026!",
+  },
+  // Coordinates are the OpenStreetMap geocode of Rr. Garibaldi, Prishtina; the
+  // parking spots below are real facilities mapped in OpenStreetMap near it.
+  location: {
+    lat: 42.6594417,
+    lng: 21.1591727,
+    image: "/images/location-studio-belle.webp",
+    notes:
+      "You will find us on the ground floor of Rr. Garibaldi 24 — look for the large studio window and the warm wall lights. The entrance is step-free.",
+    privateParking: false,
+    privateParkingSpaces: null,
+    privateParkingNotes: "",
+    parking: [
+      {
+        name: "Garibaldi street parking",
+        address: "Rr. Garibaldi, in front of the studio",
+        description: "Marked street-side bays on Rr. Garibaldi, a few steps from the studio door.",
+        lat: 42.6594771,
+        lng: 21.1593844,
+        priceInfo: "Paid · on-street bays",
+        isFree: false,
+        availability: "Street-side bays along Rr. Garibaldi",
+        restrictions: "Public parking — check the posted signs and payment point on arrival.",
+      },
+      {
+        name: "038 Parking Center",
+        address: "Prishtina city centre (underground garage)",
+        description: "Large underground public garage with 705 spaces, a short walk from the studio.",
+        lat: 42.6565413,
+        lng: 21.1605923,
+        priceInfo: "Paid · underground garage",
+        isFree: false,
+        availability: "Underground garage · 705 spaces",
+        restrictions: "Public garage — take a ticket at the barrier and pay before exiting.",
+      },
+      {
+        name: "Parking Bleri",
+        address: "Rr. Garibaldi area, Prishtinë",
+        description: "Surface car park within a five-minute walk of the studio.",
+        lat: 42.6567927,
+        lng: 21.1579384,
+        priceInfo: "Paid · surface car park",
+        isFree: false,
+        availability: "Surface car park · public access",
+        restrictions: "Public parking — observe posted signage.",
+      },
+      {
+        name: "City centre surface parking",
+        address: "Prishtina city centre, west of Rr. Garibaldi",
+        description: "Low-cost city surface parking about six minutes on foot from the studio.",
+        lat: 42.6613495,
+        lng: 21.1553216,
+        priceInfo: "Paid · from €0.50",
+        isFree: false,
+        availability: "Surface car park · public access",
+        restrictions: "Public parking — pay at the attendant or the machine.",
+      },
+    ],
   },
   hours: STUDIO_HOURS,
   closedDates: [{ dayOffset: 21, reason: "Team training day" }],
@@ -578,6 +661,52 @@ const lumiere: SeedBusinessConfig = {
     name: "Nora Kelmendi",
     email: process.env.SEED_LUMIERE_EMAIL || "owner@lumiere.demo",
     password: process.env.SEED_LUMIERE_PASSWORD || "Lumiere2026!",
+  },
+  // Coordinates are the OpenStreetMap geocode of Rr. Lidhja e Prizrenit, Prishtina.
+  location: {
+    lat: 42.6666439,
+    lng: 21.1583238,
+    image: "/images/location-lumiere.webp",
+    notes:
+      "The entrance is on the courtyard side of the building at Rr. Lidhja e Prizrenit 18. Ring the Lumière buzzer and take the stairs to the first floor.",
+    privateParking: true,
+    privateParkingSpaces: 3,
+    privateParkingNotes: "Three guest bays in the courtyard behind the building — free for clients during appointments. Mention your booking at reception.",
+    parking: [
+      {
+        name: "Tophane underground garage",
+        address: "Tophane, Prishtinë (underground entrance)",
+        description: "Underground public parking about four minutes on foot from the atelier.",
+        lat: 42.6648449,
+        lng: 21.1594563,
+        priceInfo: "Paid · underground garage",
+        isFree: false,
+        availability: "Underground garage · public access",
+        restrictions: "Public garage — check rates at the entrance.",
+      },
+      {
+        name: "Lidhja e Prizrenit surface lot",
+        address: "Rr. Lidhja e Prizrenit, Tophane",
+        description: "Small paid surface lot on the same street as the atelier.",
+        lat: 42.6630721,
+        lng: 21.1580173,
+        priceInfo: "Paid · surface lot",
+        isFree: false,
+        availability: "Surface lot · 16 spaces",
+        restrictions: "Public parking — observe posted signage.",
+      },
+      {
+        name: "Parking Bleri (Tophane)",
+        address: "Tophane, Prishtinë",
+        description: "Surface car park on the Tophane side of the neighbourhood.",
+        lat: 42.66494,
+        lng: 21.1654659,
+        priceInfo: "Paid · surface car park",
+        isFree: false,
+        availability: "Surface car park · public access",
+        restrictions: "Public parking — observe posted signage.",
+      },
+    ],
   },
   hours: LUMIERE_HOURS,
   closedDates: [{ dayOffset: 20, reason: "Studio deep-clean day" }],

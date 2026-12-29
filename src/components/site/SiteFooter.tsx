@@ -103,6 +103,11 @@ export async function SiteFooter({ business, hours }: { business: Business; hour
               </Link>
             </li>
             <li>
+              <Link href={`${base}/location`} className="hover:underline">
+                {t("Lokacioni dhe parkingu", "Location & parking")}
+              </Link>
+            </li>
+            <li>
               <Link href={`${base}/book`} className="hover:underline">
                 {t("Rezervo termin", "Book an appointment")}
               </Link>

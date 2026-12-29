@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth";
-import { getBusinessHours, getClosedDates } from "@/lib/businesses";
+import { getBusinessHours, getClosedDates, getParkingLocations } from "@/lib/businesses";
 import { WebsiteClient } from "@/components/admin/WebsiteClient";
 import { getI18n } from "@/lib/i18n-server";
 
@@ -22,6 +22,7 @@ export default async function AdminWebsitePage() {
       business={business}
       hours={getBusinessHours(business.id)}
       closedDates={getClosedDates(business.id)}
+      parking={getParkingLocations(business.id)}
     />
   );
 }

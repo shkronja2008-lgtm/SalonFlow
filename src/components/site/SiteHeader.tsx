@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { IconCalendar, IconMenu, IconPhone, IconX } from "@/components/icons";
+import { IconCalendar, IconMapPin, IconMenu, IconPhone, IconX } from "@/components/icons";
 import { useT } from "@/components/LangProvider";
 import { LangSwitcher } from "@/components/LangSwitcher";
 
@@ -26,6 +26,7 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
     { href: "", label: t("Kryefaqja", "Home") },
     { href: "/services", label: t("Shërbimet", "Services") },
     { href: "/gallery", label: t("Galeria", "Gallery") },
+    { href: "/location", label: t("Gjej nesh", "Find us") },
     { href: "/about", label: t("Rreth nesh", "About") },
     { href: "/manage", label: t("Rezervimi im", "Manage booking") },
   ];
@@ -47,10 +48,13 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
     <>
       <div className="site-topbar hidden sm:block">
         <div className="site-container flex h-9 items-center justify-between gap-4">
-          <span className="truncate">
-            {address}
-            {city ? `, ${city}` : ""}
-          </span>
+          <Link href={`${base}/location`} className="inline-flex min-w-0 items-center gap-1.5 truncate hover:underline">
+            <IconMapPin className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {address}
+              {city ? `, ${city}` : ""}
+            </span>
+          </Link>
           <div className="flex shrink-0 items-center gap-5">
             {phone ? (
               <a href={`tel:${phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-1.5 hover:underline">
@@ -92,7 +96,7 @@ export function SiteHeader({ slug, name, businessType, logoImage, phone, address
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 lg:flex" aria-label={t("Faqet e biznesit", "Business pages")}>
+          <nav className="hidden items-center gap-4 lg:flex xl:gap-6" aria-label={t("Faqet e biznesit", "Business pages")}>
             {links.map((link) => (
               <Link
                 key={link.href}

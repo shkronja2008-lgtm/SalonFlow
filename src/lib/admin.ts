@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getDb, nowISO, withTransaction } from "./db.ts";
 import { getBusinessById, getBusinessHours, getClosedDates, getServiceById, getStaff } from "./businesses.ts";
-import { mapCategory, mapGalleryItem, mapTestimonial } from "./mappers.ts";
+import { mapCategory, mapGalleryItem, mapParkingLocation, mapTestimonial } from "./mappers.ts";
 import { BookingError } from "./bookings.ts";
 import { isValidISODate, isValidTime, nowInTimeZone, slugify, timeToMinutes } from "./format.ts";
 import {
@@ -19,6 +19,7 @@ import type {
   BusinessHours,
   Category,
   GalleryItem,
+  ParkingLocation,
   Service,
   Staff,
   Testimonial,
@@ -39,6 +40,26 @@ function readIntInRange(value: unknown, fallback: number, min: number, max: numb
   const parsed = toInt(value, NaN);
   if (!Number.isInteger(parsed) || parsed < min || parsed > max) return null;
   return parsed;
+}
+
+type CoordinateResult = { ok: true; value: number | null } | { ok: false };
+
+const COORDINATE_PATTERN = /^[+-]?\d{1,3}(\.\d+)?$/;
+
+/** Parses an optional latitude/longitude coming from JSON as a number or a string. */
+function readCoordinate(value: unknown, limit: number): CoordinateResult {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value === "number") {
+    return Number.isFinite(value) && Math.abs(value) <= limit ? { ok: true, value } : { ok: false };
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return { ok: true, value: null };
+    if (!COORDINATE_PATTERN.test(trimmed)) return { ok: false };
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && Math.abs(parsed) <= limit ? { ok: true, value: parsed } : { ok: false };
+  }
+  return { ok: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -73,6 +94,10 @@ export function saveBusinessProfile(businessId: number, raw: unknown): Business 
     address: txt("address", existing.address, 160),
     city: txt("city", existing.city, 100),
     mapsUrl: txt("mapsUrl", existing.mapsUrl, 500),
+    locationImage: txt("locationImage", existing.locationImage, 300),
+    locationNotes: txt("locationNotes", existing.locationNotes, 1000, true),
+    privateParking: "privateParking" in raw ? readBool(raw.privateParking, existing.privateParking) : existing.privateParking,
+    privateParkingNotes: txt("privateParkingNotes", existing.privateParkingNotes, 600, true),
     instagram: txt("instagram", existing.instagram, 300),
     facebook: txt("facebook", existing.facebook, 300),
     tiktok: txt("tiktok", existing.tiktok, 300),
@@ -88,6 +113,33 @@ export function saveBusinessProfile(businessId: number, raw: unknown): Business 
   if (values.name.length < 2) errors.name = "Business name must be at least 2 characters.";
   if (values.heroTitle.length > 0 && values.heroTitle.length < 4) errors.heroTitle = "Headline is too short.";
   if (values.email && !isEmail(values.email)) errors.email = "Enter a valid email address.";
+
+  const latResult: CoordinateResult = "locationLat" in raw ? readCoordinate(raw.locationLat, 90) : { ok: true, value: existing.locationLat };
+  const lngResult: CoordinateResult = "locationLng" in raw ? readCoordinate(raw.locationLng, 180) : { ok: true, value: existing.locationLng };
+  let locationLat = existing.locationLat;
+  let locationLng = existing.locationLng;
+  if (latResult.ok) locationLat = latResult.value;
+  else errors.locationLat = "Enter a valid latitude between -90 and 90.";
+  if (lngResult.ok) locationLng = lngResult.value;
+  else errors.locationLng = "Enter a valid longitude between -180 and 180.";
+  if (latResult.ok && lngResult.ok && (locationLat === null) !== (locationLng === null)) {
+    const message = "Enter both latitude and longitude, or leave both empty.";
+    if (locationLat === null) errors.locationLat = message;
+    else errors.locationLng = message;
+  }
+
+  let privateParkingSpaces = existing.privateParkingSpaces;
+  if ("privateParkingSpaces" in raw) {
+    const rawSpaces = raw.privateParkingSpaces;
+    if (rawSpaces === null || rawSpaces === undefined || (typeof rawSpaces === "string" && rawSpaces.trim() === "")) {
+      privateParkingSpaces = null;
+    } else {
+      const parsed = toInt(rawSpaces, NaN);
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 500) privateParkingSpaces = parsed;
+      else errors.privateParkingSpaces = "Number of parking spaces must be between 0 and 500.";
+    }
+  }
+
   for (const [key, label] of [
     ["mapsUrl", "Map link"],
     ["instagram", "Instagram link"],
@@ -100,6 +152,7 @@ export function saveBusinessProfile(businessId: number, raw: unknown): Business 
     ["logoImage", "Logo"],
     ["heroImage", "Hero image"],
     ["aboutImage", "About image"],
+    ["locationImage", "Shop exterior photo"],
   ] as const) {
     if (!isAllowedImageUrl(values[key])) errors[key] = `${label} must be an uploaded image.`;
   }
@@ -123,6 +176,8 @@ export function saveBusinessProfile(businessId: number, raw: unknown): Business 
         about_title = ?, about_text = ?, philosophy = ?, experience_text = ?,
         logo_image = ?, hero_image = ?, about_image = ?,
         email = ?, phone = ?, whatsapp = ?, address = ?, city = ?, maps_url = ?,
+        location_lat = ?, location_lng = ?, location_image = ?, location_notes = ?,
+        private_parking = ?, private_parking_spaces = ?, private_parking_notes = ?,
         instagram = ?, facebook = ?, tiktok = ?,
         theme_primary = ?, theme_accent = ?, theme_background = ?, theme_surface = ?, theme_text = ?, theme_muted = ?,
         updated_at = ?
@@ -148,6 +203,13 @@ export function saveBusinessProfile(businessId: number, raw: unknown): Business 
       values.address,
       values.city,
       values.mapsUrl,
+      locationLat,
+      locationLng,
+      values.locationImage,
+      values.locationNotes,
+      values.privateParking ? 1 : 0,
+      privateParkingSpaces,
+      values.privateParkingNotes,
       values.instagram,
       values.facebook,
       values.tiktok,
@@ -850,4 +912,122 @@ export function deleteTestimonial(businessId: number, testimonialId: number): vo
     .get(testimonialId, businessId);
   if (!exists) throw new BookingError(404, "TESTIMONIAL_NOT_FOUND", "Testimonial not found.");
   db.prepare("DELETE FROM testimonials WHERE id = ? AND business_id = ?").run(testimonialId, businessId);
+}
+
+// ---------------------------------------------------------------------------
+// Parking locations
+// ---------------------------------------------------------------------------
+
+function validateParkingPayload(raw: Record<string, unknown>, existing: ParkingLocation | null) {
+  const errors: Record<string, string> = {};
+  const name = "name" in raw ? cleanText(raw.name, 100) : existing?.name ?? "";
+  const address = "address" in raw ? cleanText(raw.address, 160) : existing?.address ?? "";
+  const description = "description" in raw ? cleanMultiline(raw.description, 600) : existing?.description ?? "";
+  const priceInfo = "priceInfo" in raw ? cleanText(raw.priceInfo, 120) : existing?.priceInfo ?? "";
+  const isFree = "isFree" in raw ? readBool(raw.isFree, existing?.isFree ?? false) : existing?.isFree ?? false;
+  const availability = "availability" in raw ? cleanText(raw.availability, 160) : existing?.availability ?? "";
+  const restrictions = "restrictions" in raw ? cleanMultiline(raw.restrictions, 400) : existing?.restrictions ?? "";
+  const imageUrl = "imageUrl" in raw ? cleanText(raw.imageUrl, 300) : existing?.imageUrl ?? "";
+
+  const latResult: CoordinateResult = readCoordinate("lat" in raw ? raw.lat : existing?.lat ?? null, 90);
+  const lngResult: CoordinateResult = readCoordinate("lng" in raw ? raw.lng : existing?.lng ?? null, 180);
+  if (name.length < 2) errors.name = "Enter a name for this parking location.";
+  if (!latResult.ok || latResult.value === null) errors.lat = "Enter a valid latitude between -90 and 90.";
+  if (!lngResult.ok || lngResult.value === null) errors.lng = "Enter a valid longitude between -180 and 180.";
+  if (!isAllowedImageUrl(imageUrl)) errors.imageUrl = "Parking photo must be an uploaded image.";
+  if (Object.keys(errors).length > 0) fail(errors);
+
+  return {
+    name,
+    address,
+    description,
+    lat: latResult.ok && latResult.value !== null ? latResult.value : 0,
+    lng: lngResult.ok && lngResult.value !== null ? lngResult.value : 0,
+    priceInfo,
+    isFree,
+    availability,
+    restrictions,
+    imageUrl,
+  };
+}
+
+export function createParkingLocation(businessId: number, raw: unknown): ParkingLocation {
+  if (!isRecord(raw)) throw new BookingError(400, "INVALID_INPUT", "Invalid request.");
+  const business = getBusinessById(businessId);
+  if (!business) throw new BookingError(404, "BUSINESS_NOT_FOUND", "Business not found.");
+  const data = validateParkingPayload(raw, null);
+  const db = getDb();
+  const next = db
+    .prepare("SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM parking_locations WHERE business_id = ?")
+    .get(businessId) as { next: number };
+  const now = nowISO();
+  const result = db
+    .prepare(
+      `INSERT INTO parking_locations (
+        business_id, name, address, description, lat, lng, price_info, is_free,
+        availability, restrictions, image_url, is_demo, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+    )
+    .run(
+      businessId,
+      data.name,
+      data.address,
+      data.description,
+      data.lat,
+      data.lng,
+      data.priceInfo,
+      data.isFree ? 1 : 0,
+      data.availability,
+      data.restrictions,
+      data.imageUrl,
+      next.next,
+      now,
+      now,
+    );
+  const row = db.prepare("SELECT * FROM parking_locations WHERE id = ?").get(Number(result.lastInsertRowid)) as Row;
+  return mapParkingLocation(row);
+}
+
+export function updateParkingLocation(businessId: number, parkingId: number, raw: unknown): ParkingLocation {
+  if (!isRecord(raw)) throw new BookingError(400, "INVALID_INPUT", "Invalid request.");
+  const db = getDb();
+  const existingRow = db
+    .prepare("SELECT * FROM parking_locations WHERE id = ? AND business_id = ?")
+    .get(parkingId, businessId) as Row | undefined;
+  if (!existingRow) throw new BookingError(404, "PARKING_NOT_FOUND", "Parking location not found.");
+  const existing = mapParkingLocation(existingRow);
+  const data = validateParkingPayload(raw, existing);
+  const sortOrder = "sortOrder" in raw ? toInt(raw.sortOrder, existing.sortOrder) : existing.sortOrder;
+  db.prepare(
+    `UPDATE parking_locations SET
+       name = ?, address = ?, description = ?, lat = ?, lng = ?, price_info = ?, is_free = ?,
+       availability = ?, restrictions = ?, image_url = ?, sort_order = ?, updated_at = ?
+     WHERE id = ? AND business_id = ?`,
+  ).run(
+    data.name,
+    data.address,
+    data.description,
+    data.lat,
+    data.lng,
+    data.priceInfo,
+    data.isFree ? 1 : 0,
+    data.availability,
+    data.restrictions,
+    data.imageUrl,
+    sortOrder,
+    nowISO(),
+    parkingId,
+    businessId,
+  );
+  const row = db.prepare("SELECT * FROM parking_locations WHERE id = ?").get(parkingId) as Row;
+  return mapParkingLocation(row);
+}
+
+export function deleteParkingLocation(businessId: number, parkingId: number): void {
+  const db = getDb();
+  const exists = db
+    .prepare("SELECT id FROM parking_locations WHERE id = ? AND business_id = ?")
+    .get(parkingId, businessId);
+  if (!exists) throw new BookingError(404, "PARKING_NOT_FOUND", "Parking location not found.");
+  db.prepare("DELETE FROM parking_locations WHERE id = ? AND business_id = ?").run(parkingId, businessId);
 }

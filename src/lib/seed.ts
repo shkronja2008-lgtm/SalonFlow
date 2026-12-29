@@ -86,11 +86,14 @@ export function createBusinessFromConfig(
           slug, name, business_type, tagline, hero_eyebrow, hero_title, intro,
           about_title, about_text, philosophy, experience_text,
           logo_image, hero_image, about_image, currency, timezone,
-          email, phone, whatsapp, address, city, maps_url, instagram, facebook, tiktok,
+          email, phone, whatsapp, address, city, maps_url,
+          location_lat, location_lng, location_image, location_notes,
+          private_parking, private_parking_spaces, private_parking_notes,
+          instagram, facebook, tiktok,
           theme_primary, theme_accent, theme_background, theme_surface, theme_text, theme_muted,
           slot_interval_minutes, auto_confirm, max_advance_days, min_notice_hours, is_demo,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         config.slug,
@@ -115,6 +118,13 @@ export function createBusinessFromConfig(
         config.address,
         config.city,
         config.mapsUrl,
+        config.location.lat,
+        config.location.lng,
+        config.location.image,
+        config.location.notes,
+        config.location.privateParking ? 1 : 0,
+        config.location.privateParkingSpaces,
+        config.location.privateParkingNotes,
         config.instagram,
         config.facebook,
         config.tiktok,
@@ -262,6 +272,32 @@ export function createBusinessFromConfig(
       );
     });
 
+    const insertParking = db.prepare(
+      `INSERT INTO parking_locations (
+        business_id, name, address, description, lat, lng, price_info, is_free,
+        availability, restrictions, image_url, is_demo, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    config.location.parking.forEach((spot, index) => {
+      insertParking.run(
+        businessId,
+        spot.name,
+        spot.address,
+        spot.description,
+        spot.lat,
+        spot.lng,
+        spot.priceInfo,
+        spot.isFree ? 1 : 0,
+        spot.availability,
+        spot.restrictions,
+        spot.imageUrl ?? "",
+        config.isDemo ? 1 : 0,
+        index,
+        now,
+        now,
+      );
+    });
+
     const insertBooking = db.prepare(
       `INSERT INTO bookings (
         business_id, reference, manage_token, service_id, staff_id, service_name, staff_name,
@@ -373,4 +409,75 @@ export function seedDatabase(
     });
   }
   return summary;
+}
+
+/**
+ * Upgrades databases seeded before the Location & Parking tables existed:
+ * demo businesses that match a seed config get their seed coordinates, notes and
+ * parking rows. Real (non-demo) businesses and owner-edited fields are never touched.
+ */
+export function backfillSeedLocations(db: DatabaseSync): void {
+  const now = new Date().toISOString();
+  const findBusiness = db.prepare("SELECT id, is_demo, location_lat FROM businesses WHERE slug = ?");
+  const updateLocation = db.prepare(
+    `UPDATE businesses SET
+       location_lat = ?, location_lng = ?, location_image = ?, location_notes = ?,
+       private_parking = ?, private_parking_spaces = ?, private_parking_notes = ?, updated_at = ?
+     WHERE id = ?`,
+  );
+  const countParking = db.prepare("SELECT COUNT(*) AS count FROM parking_locations WHERE business_id = ?");
+  const insertParking = db.prepare(
+    `INSERT INTO parking_locations (
+      business_id, name, address, description, lat, lng, price_info, is_free,
+      availability, restrictions, image_url, is_demo, sort_order, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const config of SEED_BUSINESSES) {
+      if (!config.isDemo) continue;
+      const row = findBusiness.get(config.slug) as { id: number; is_demo: number; location_lat: number | null } | undefined;
+      if (!row || row.is_demo !== 1) continue;
+      if (row.location_lat === null) {
+        updateLocation.run(
+          config.location.lat,
+          config.location.lng,
+          config.location.image,
+          config.location.notes,
+          config.location.privateParking ? 1 : 0,
+          config.location.privateParkingSpaces,
+          config.location.privateParkingNotes,
+          now,
+          row.id,
+        );
+      }
+      const existingParking = countParking.get(row.id) as { count: number };
+      if (existingParking.count === 0) {
+        config.location.parking.forEach((spot, index) => {
+          insertParking.run(
+            row.id,
+            spot.name,
+            spot.address,
+            spot.description,
+            spot.lat,
+            spot.lng,
+            spot.priceInfo,
+            spot.isFree ? 1 : 0,
+            spot.availability,
+            spot.restrictions,
+            spot.imageUrl ?? "",
+            1,
+            index,
+            now,
+            now,
+          );
+        });
+      }
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }

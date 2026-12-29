@@ -5,6 +5,7 @@ import {
   mapCategory,
   mapClosedDate,
   mapGalleryItem,
+  mapParkingLocation,
   mapService,
   mapStaff,
   mapStaffBreak,
@@ -18,6 +19,7 @@ import type {
   Category,
   ClosedDate,
   GalleryItem,
+  ParkingLocation,
   Service,
   Staff,
   Testimonial,
@@ -175,4 +177,18 @@ export function getTestimonials(businessId: number, options: { activeOnly?: bool
     .prepare(`SELECT * FROM testimonials WHERE business_id = ? ${filter} ORDER BY sort_order, id`)
     .all(businessId) as Row[];
   return rows.map(mapTestimonial);
+}
+
+export function getParkingLocations(businessId: number): ParkingLocation[] {
+  const rows = getDb()
+    .prepare("SELECT * FROM parking_locations WHERE business_id = ? ORDER BY sort_order, id")
+    .all(businessId) as Row[];
+  return rows.map(mapParkingLocation);
+}
+
+export function getParkingLocationById(businessId: number, parkingId: number): ParkingLocation | null {
+  const row = getDb()
+    .prepare("SELECT * FROM parking_locations WHERE id = ? AND business_id = ?")
+    .get(parkingId, businessId) as Row | undefined;
+  return row ? mapParkingLocation(row) : null;
 }
