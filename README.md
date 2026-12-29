@@ -32,6 +32,13 @@ npm run build
 npm run start        # http://localhost:3000 (set PORT to change)
 ```
 
+### Deploying to Vercel (demo mode)
+
+Vercel's serverless functions have a read-only filesystem, so the default `data/salonflow.db` cannot be created there. When the `VERCEL` environment variable is present (Vercel sets it automatically), the app stores its SQLite database at `/tmp/salonflow.db` and seeds it on first use; `package.json` pins Node 24 (`engines.node`) because the app uses the built-in `node:sqlite` module. No environment variables are required — import the repo and deploy.
+
+- **Ephemeral data:** `/tmp` is per-instance and wiped on cold starts, so bookings, admin edits and sign-in sessions made on the deployed demo are not permanent and are not shared between concurrent instances (you may be asked to sign in again when a request hits another instance). It is fine for showing the demo, not for real customer data.
+- For persistent data on Vercel, move storage to a hosted database (see *Database & the "Supabase or equivalent" requirement* below); or deploy to a host with a persistent disk (Railway, Render, Fly.io, a VPS), where the app runs unchanged against `data/salonflow.db`.
+
 ### Demo administrator accounts
 
 | Business | Email | Password |
@@ -235,7 +242,7 @@ Copy `.env.example` to `.env` (all variables are optional):
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `SALONFLOW_DB_PATH` | `./data/salonflow.db` | Location of the SQLite database file |
+| `SALONFLOW_DB_PATH` | `./data/salonflow.db` (or `/tmp/salonflow.db` on Vercel) | Location of the SQLite database file |
 | `SEED_STUDIO_BELLE_EMAIL` / `SEED_STUDIO_BELLE_PASSWORD` | `owner@studiobelle.demo` / `StudioBelle2026!` | Studio Belle owner account created by the seed script |
 | `SEED_LUMIERE_EMAIL` / `SEED_LUMIERE_PASSWORD` | `owner@lumiere.demo` / `Lumiere2026!` | Lumière owner account created by the seed script |
 | `SALONFLOW_SECURE_COOKIES` | empty (auto) | Set to `true` to force the `Secure` flag when TLS is terminated by a proxy |

@@ -2,6 +2,9 @@
   "name": "salonflow",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "description": "SalonFlow — a reusable, multi-business booking website and admin platform for salons and beauty studios.",
   "scripts": {
     "dev": "next dev",

@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema.ts";
 import { backfillSeedLocations, seedDatabase } from "./seed.ts";
@@ -43,7 +44,11 @@ function ensureSchema(db: DatabaseSync): void {
 
 export function getDbPath(): string {
   const fromEnv = process.env.SALONFLOW_DB_PATH?.trim();
-  return fromEnv ? path.resolve(fromEnv) : path.join(process.cwd(), "data", "salonflow.db");
+  if (fromEnv) return path.resolve(fromEnv);
+  // Vercel's serverless filesystem is read-only except for /tmp, so the default
+  // data/ path cannot be created there; fall back to /tmp (ephemeral, per instance).
+  if (process.env.VERCEL) return path.join(os.tmpdir(), "salonflow.db");
+  return path.join(process.cwd(), "data", "salonflow.db");
 }
 
 export function getDb(): DatabaseSync {
